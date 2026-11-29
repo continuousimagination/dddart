@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+- Refresh root and owned-entity save timestamps using generated serialization
+  graph enumeration and the shared save lifecycle.
+
 ### Changed
 
 - Generated repositories accept an optional `eventPublisher` and publish safely

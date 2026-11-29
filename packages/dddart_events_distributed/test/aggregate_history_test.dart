@@ -195,7 +195,11 @@ void main() {
   test('retries normalize JSON and do not create a second history occurrence',
       () async {
     final first = envelope(game, body: '{"a":1,"b":{"x":2,"y":3}}');
+    final occurredAt = first.event.updatedAt;
     final accepted = await repository.append(first);
+    expect(accepted.ingestedAt, now);
+    expect(accepted.envelope.event.updatedAt, occurredAt);
+    expect(first.event.updatedAt, occurredAt);
     now = now.add(const Duration(hours: 1));
     final retry = envelope(
       game,
@@ -205,6 +209,7 @@ void main() {
     final repeated = await repository.append(retry);
     expect(repeated.position, accepted.position);
     expect(repeated.ingestedAt, accepted.ingestedAt);
+    expect(repeated.envelope.event.updatedAt, occurredAt);
     expect((await repository.head(game)).position, 1);
 
     repeated.envelope.event.touch();

@@ -13,7 +13,7 @@ exported declarations are supported at the public entrypoint.
 | --- | --- | --- |
 | dddart | Entity/aggregate/value/identity types, events, repositories, exceptions, logging | Identity, repository and event publisher implementations; optional conditional capabilities; `Logger`/`Level` are deliberately re-exported from logging |
 | dddart_serialization | Serializable annotation, config, exceptions, codecs | Serializer, IdentityCodec/registry, SerializationUtils for format implementations |
-| dddart_json | JsonSerializer | Handwritten JSON serializers; generated serializer constructors and methods |
+| dddart_json | JsonSerializer, PersistedEntityGraph | Handwritten JSON serializers; generated serializer constructors, methods and persisted-entity enumeration |
 | dddart_config | Layered Configuration, standard providers and errors | ConfigProvider, lookup and requirement contracts |
 | dddart_rest | CRUD/resources, optional access policies, caller/context/results, tokens and auth endpoints | Auth/authorization handlers, query scopes/handlers, response/error mappers, lifecycle repository and credential hooks |
 | dddart_rest_client | Authenticated RestClient, credential stores and OAuth flows | AuthProvider, OAuthCallbackStrategy and stores |

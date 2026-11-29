@@ -43,6 +43,11 @@ handwritten serializer, or set typed encode/decode callbacks with
 
 ## Store custom event records
 
+Event history preserves the source occurrence timestamps when accepting an
+`EventEnvelope`. It records the first insertion time separately in
+`RecordedEvent.ingestedAt`; a retry neither changes those timestamps nor creates
+another occurrence. This append contract differs from saving a mutable aggregate.
+
 An application can extend `StoredEvent<A, E>` and generate JSON for that concrete
 class. That JSON is independent of the tagged event record used by the
 transport. Shared event endpoints accept `EventEnvelope`. See the

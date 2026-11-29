@@ -364,15 +364,21 @@ class SerializableGenerator extends GeneratorForAnnotation<Serializable> {
     final fromJsonWithConfigBody =
         _generateFromJsonWithConfig(className, analysis);
     final annotationConfigSource = _generateConfigSource(annotationConfig);
+    final persistedEntitiesBody = _generatePersistedEntities(analysis);
 
     return '''
-class ${className}JsonSerializer implements JsonSerializer<$className> {
+class ${className}JsonSerializer implements JsonSerializer<$className>, PersistedEntityGraph<$className> {
   /// Default configuration for this serializer.
   final SerializationConfig _defaultConfig;
   final IdentityCodecRegistry _identityCodecs;
 
   /// Identity codecs shared with nested serializers and composition code.
   IdentityCodecRegistry get identityCodecs => _identityCodecs;
+
+  @override
+  persistedEntities($className object, {Set<Object>? visited}) sync* {
+$persistedEntitiesBody
+  }
   
   /// Creates a serializer with the specified default configuration.
   ${className}JsonSerializer([SerializationConfig? defaultConfig])
@@ -420,6 +426,58 @@ $fromJsonWithConfigBody
     return ${className}JsonSerializer.withIdentityCodecs(identityCodecs ?? IdentityCodecRegistry()).fromJson(json, config);
   }
 }''';
+  }
+
+  String _generatePersistedEntities(ClassAnalysis analysis) {
+    // An event's embedded entities are immutable occurrence snapshots. A later
+    // aggregate save must not rewrite their historical timestamps.
+    if (analysis.type == ClassType.event) return '    return;';
+    final buffer = StringBuffer()
+      ..writeln('    final seen = visited ?? Set<Object>.identity();')
+      ..writeln('    if (!seen.add(object)) return;');
+    if (analysis.type == ClassType.aggregateRoot ||
+        analysis.type == ClassType.entity) {
+      buffer.writeln('    yield object;');
+    }
+    final fields = List<FieldInfo>.from(analysis.fields)
+      ..sort((a, b) => a.name.compareTo(b.name));
+    for (final field in fields) {
+      buffer.write(_enumerateEntities(field.type, 'object.${field.name}', 4));
+    }
+    return buffer.toString();
+  }
+
+  String _enumerateEntities(DartType type, String value, int indent,
+      {bool nonNull = false}) {
+    final padding = ' ' * indent;
+    if (!nonNull && type.nullabilitySuffix == NullabilitySuffix.question) {
+      final body =
+          _enumerateEntities(type, '$value!', indent + 2, nonNull: true);
+      if (body.isEmpty) return '';
+      return '$padding' 'if ($value != null) {\n$body$padding}\n';
+    }
+    if (_identity(type)) return '';
+    if (_coreCollection(type, 'List') || _coreCollection(type, 'Set')) {
+      final itemType = (type as InterfaceType).typeArguments.single;
+      final variable = 'item$indent';
+      final body = _enumerateEntities(itemType, variable, indent + 2);
+      if (body.isEmpty) return '';
+      return '$padding' 'for (final $variable in $value) {\n$body$padding}\n';
+    }
+    if (_coreCollection(type, 'Map')) {
+      final valueType = (type as InterfaceType).typeArguments[1];
+      final variable = 'item$indent';
+      final body = _enumerateEntities(valueType, variable, indent + 2);
+      if (body.isEmpty) return '';
+      return '$padding'
+          'for (final $variable in $value.values) {\n$body$padding}\n';
+    }
+    if (!_isDDDartType(type)) return '';
+    final name = type.getDisplayString(withNullability: false);
+    return '$padding'
+        'yield* PersistedEntityGraph.enumerate('
+        '${name}JsonSerializer.withIdentityCodecs(_identityCodecs), '
+        '$value, visited: seen);\n';
   }
 
   String _generateConfigSource(SerializationConfig config) {

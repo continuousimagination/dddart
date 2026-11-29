@@ -48,7 +48,6 @@ class TestAggregate extends AggregateRoot<UuidValue> {
         message: message,
       ),
     );
-    touch();
   }
 }
 

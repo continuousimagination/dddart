@@ -90,6 +90,11 @@ class EventHistoryExpired implements Exception {
 /// contract. Append retries with the same retained identity/content are
 /// idempotent; conflicting identity reuse is rejected. This does not imply
 /// ordered live delivery.
+///
+/// Unlike a mutable aggregate upsert, [Repository.save] here means append one
+/// immutable occurrence. Preserve its source event timestamps so retries keep
+/// identical content. [RecordedEvent.ingestedAt] records the first successful
+/// insertion time and remains unchanged on duplicate delivery.
 abstract interface class AggregateEventRepository
     implements Repository<EventEnvelope, Identity> {
   /// Configured history window; the default implementation uses seven days.

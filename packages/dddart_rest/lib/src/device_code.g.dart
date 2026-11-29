@@ -6,13 +6,21 @@ part of 'device_code.dart';
 // SerializableGenerator
 // **************************************************************************
 
-class DeviceCodeJsonSerializer implements JsonSerializer<DeviceCode> {
+class DeviceCodeJsonSerializer
+    implements JsonSerializer<DeviceCode>, PersistedEntityGraph<DeviceCode> {
   /// Default configuration for this serializer.
   final SerializationConfig _defaultConfig;
   final IdentityCodecRegistry _identityCodecs;
 
   /// Identity codecs shared with nested serializers and composition code.
   IdentityCodecRegistry get identityCodecs => _identityCodecs;
+
+  @override
+  persistedEntities(DeviceCode object, {Set<Object>? visited}) sync* {
+    final seen = visited ?? Set<Object>.identity();
+    if (!seen.add(object)) return;
+    yield object;
+  }
 
   /// Creates a serializer with the specified default configuration.
   DeviceCodeJsonSerializer([SerializationConfig? defaultConfig])

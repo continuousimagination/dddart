@@ -304,6 +304,7 @@ class DynamoRepositoryGenerator
   @override
   Future<void> save($className aggregate) => saveWithEvents(
     aggregate: aggregate,
+    entities: _serializer.persistedEntities(aggregate),
     persist: () async { await _saveAggregate(aggregate); },
     publisher: eventPublisher,
   );
@@ -314,6 +315,7 @@ class DynamoRepositoryGenerator
     late String revision;
     await saveWithEvents(
       aggregate: aggregate,
+      entities: _serializer.persistedEntities(aggregate),
       persist: () async { revision = await _saveAggregate(aggregate, expected: expected); },
       publisher: eventPublisher,
     );
