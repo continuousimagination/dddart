@@ -8,6 +8,41 @@ import 'package:test/test.dart';
 
 void main() {
   group('single-use client-bound device grants', () {
+    test('save stamps persistence time without changing creation time',
+        () async {
+      final repository = InMemoryDeviceCodeRepository<DeviceCode>(
+        lifecycle: const StandardDeviceCodeLifecycle(),
+      );
+      final createdAt = DateTime.utc(2000);
+      final code = DeviceCode(
+        id: UuidValue.generate(),
+        deviceCode: 'timestamp-code',
+        userCode: 'TIME-CODE',
+        clientId: 'owner-client',
+        expiresAt: DateTime.now().add(const Duration(minutes: 1)),
+        createdAt: createdAt,
+        updatedAt: createdAt,
+      );
+
+      final beforeSave = DateTime.now();
+      await repository.save(code);
+      final stored = await repository.getById(code.id);
+
+      expect(stored.createdAt, createdAt);
+      expect(stored.updatedAt.isBefore(beforeSave), isFalse);
+      expect(stored.updatedAt.isAfter(DateTime.now()), isFalse);
+      expect(stored.updatedAt, code.updatedAt);
+
+      // A later save refreshes a supplied stale timestamp as well.
+      code.updatedAt = createdAt;
+      final beforeUpdate = DateTime.now();
+      await repository.save(code);
+      expect(
+          (await repository.getById(code.id)).updatedAt.isBefore(beforeUpdate),
+          isFalse);
+      expect(code.createdAt, createdAt);
+    });
+
     test('in-memory atomic consume enforces every eligibility predicate',
         () async {
       const lifecycle = StandardDeviceCodeLifecycle();

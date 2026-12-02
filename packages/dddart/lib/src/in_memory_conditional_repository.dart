@@ -1,6 +1,7 @@
 import 'package:dddart/src/aggregate_root.dart';
 import 'package:dddart/src/conditional_aggregate_repository.dart';
 import 'package:dddart/src/conditional_repository.dart';
+import 'package:dddart/src/entity.dart';
 import 'package:dddart/src/event_publisher.dart';
 import 'package:dddart/src/identity.dart';
 import 'package:dddart/src/repository.dart';
@@ -29,6 +30,7 @@ class InMemoryConditionalRepository<T extends AggregateRoot<I>,
     required T Function(T) clone,
     InMemoryConditionalStore<T, I>? store,
     this.eventPublisher,
+    this.persistedEntities,
   })  : _clone = clone,
         _store = store ?? InMemoryConditionalStore<T, I>();
 
@@ -38,6 +40,12 @@ class InMemoryConditionalRepository<T extends AggregateRoot<I>,
   /// Publishes only after successful persistence, using captured pending events.
   final EventPublisher? eventPublisher;
 
+  /// Enumerates owned entities written with a root; the root is always included.
+  ///
+  /// Supply this for aggregates containing child entities, for example from a
+  /// generated serializer. The clone callback must preserve child timestamps.
+  final Iterable<Entity<Identity>> Function(T aggregate)? persistedEntities;
+
   T _snapshot(T value) {
     final copy = _clone(value);
     if (identical(copy, value) || copy.id != value.id) {
@@ -45,6 +53,9 @@ class InMemoryConditionalRepository<T extends AggregateRoot<I>,
         'clone must return a detached copy with the same identity',
       );
     }
+    // Preserve the saved timestamp even when a clone constructor supplies its
+    // own default. Reads must not appear to be new data-store modifications.
+    copy.updatedAt = value.updatedAt;
     return copy;
   }
 
@@ -66,6 +77,7 @@ class InMemoryConditionalRepository<T extends AggregateRoot<I>,
   @override
   Future<void> save(T aggregate) => saveWithEvents(
         aggregate: aggregate,
+        entities: persistedEntities?.call(aggregate) ?? const [],
         publisher: eventPublisher,
         persist: () async {
           final snapshot = _snapshot(aggregate);
@@ -90,6 +102,7 @@ class InMemoryConditionalRepository<T extends AggregateRoot<I>,
     late String revision;
     await saveWithEvents(
       aggregate: aggregate,
+      entities: persistedEntities?.call(aggregate) ?? const [],
       publisher: eventPublisher,
       persist: () async {
         final snapshot = _snapshot(aggregate);

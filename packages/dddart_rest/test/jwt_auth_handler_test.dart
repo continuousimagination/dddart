@@ -755,12 +755,14 @@ class _RecordingRefreshTokenRepository
   }
 
   @override
-  Future<void> save(RefreshToken aggregate) {
-    saveCalls++;
-    savedToken = aggregate;
-    _token = aggregate;
-    return Future.value();
-  }
+  Future<void> save(RefreshToken aggregate) => saveWithEvents(
+        aggregate: aggregate,
+        persist: () async {
+          saveCalls++;
+          savedToken = aggregate;
+          _token = aggregate;
+        },
+      );
 
   @override
   Future<void> deleteById(UuidValue id) => throw UnimplementedError();

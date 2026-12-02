@@ -1081,6 +1081,7 @@ class MysqlRepositoryGenerator
       '  Future<void> save($className aggregate) => saveWithEvents(',
     );
     buffer.writeln('    aggregate: aggregate,');
+    buffer.writeln('    entities: _serializer.persistedEntities(aggregate),');
     buffer
         .writeln('    persist: () async { await _saveAggregate(aggregate); },');
     buffer.writeln('    publisher: eventPublisher,');
@@ -1262,6 +1263,7 @@ class MysqlRepositoryGenerator
     late String revision;
     await saveWithEvents(
       aggregate: aggregate,
+      entities: _serializer.persistedEntities(aggregate),
       persist: () async { revision = await _saveAggregate(aggregate, expected: expected); },
       publisher: eventPublisher,
       afterCommit: _connection.afterCommit,

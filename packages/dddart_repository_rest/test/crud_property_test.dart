@@ -5,6 +5,7 @@ library;
 
 import 'package:dddart/dddart.dart';
 import 'package:dddart_repository_rest/dddart_repository_rest.dart';
+import 'package:dddart_rest/dddart_rest.dart';
 import 'package:test/test.dart';
 
 import 'test_helpers.dart';
@@ -15,12 +16,19 @@ void main() {
     late TestServer testServer;
     late RestConnection connection;
     late TestUserRestRepository userRepository;
+    late InMemoryRepository<TestUser, UuidValue> serverRepository;
 
     setUp(() async {
       // Create test server with in-memory repository
-      testServer = await createTestServer<TestUser>(
-        path: '/users',
-        serializer: TestUserJsonSerializer(),
+      serverRepository = InMemoryRepository<TestUser, UuidValue>();
+      testServer = await createMultiResourceTestServer(
+        resources: {
+          '/users': CrudResource<TestUser, UuidValue, void>(
+            path: '/users',
+            repository: serverRepository,
+            serializer: TestUserJsonSerializer(),
+          ),
+        },
         port: 8780,
       );
 
@@ -38,7 +46,7 @@ void main() {
     });
 
     // **Feature: rest-repository, Property 5: CRUD operations round-trip correctly**
-    test('Property 5: save then getById returns equivalent aggregate',
+    test('Property 5: save then getById returns the persisted aggregate',
         () async {
       // Run property test with 100 iterations
       for (var i = 0; i < 100; i++) {
@@ -47,16 +55,17 @@ void main() {
 
         // Save the user
         await userRepository.save(user);
+        final stored = await serverRepository.getById(user.id);
 
         // Retrieve the user
         final retrieved = await userRepository.getById(user.id);
 
-        // Verify equivalence
+        // The server owns persisted timestamps; save does not hydrate user.
         expect(retrieved.id, equals(user.id));
         expect(retrieved.name, equals(user.name));
         expect(retrieved.email, equals(user.email));
         expect(retrieved.createdAt, equals(user.createdAt));
-        expect(retrieved.updatedAt, equals(user.updatedAt));
+        expect(retrieved.updatedAt, equals(stored.updatedAt));
       }
     });
 
@@ -96,17 +105,18 @@ void main() {
 
         // Save the user (this uses serializer.toJson internally)
         await userRepository.save(user);
+        final stored = await serverRepository.getById(user.id);
 
         // Retrieve the user (this uses serializer.fromJson internally)
         final retrieved = await userRepository.getById(user.id);
 
         // Verify that serialization/deserialization worked correctly
-        // by checking that all fields match
+        // against business fields and the authoritative stored timestamp.
         expect(retrieved.id, equals(user.id));
         expect(retrieved.name, equals(user.name));
         expect(retrieved.email, equals(user.email));
         expect(retrieved.createdAt, equals(user.createdAt));
-        expect(retrieved.updatedAt, equals(user.updatedAt));
+        expect(retrieved.updatedAt, equals(stored.updatedAt));
       }
     });
   });

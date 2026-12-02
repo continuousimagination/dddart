@@ -11,7 +11,8 @@ import 'transaction_error_guard_stub.dart'
     as native_guard;
 
 /// Serializes one detached aggregate snapshot. Implementations must include
-/// everything needed to reconstruct the aggregate, including its identity.
+/// everything needed to reconstruct the aggregate, including its identity,
+/// createdAt and updatedAt timestamps.
 typedef AggregateEncoder<T extends AggregateRoot<Identity>> = String Function(
     T aggregate);
 
@@ -50,6 +51,7 @@ class IndexedDbRepository<T extends AggregateRoot<I>, I extends Identity>
     required this.storeName,
     required this.encode,
     required this.decode,
+    this.persistedEntities,
     IdentityCodecRegistry? identityCodecs,
     this.codecVersion = 1,
     this.maxReceipts = 100000,
@@ -72,6 +74,13 @@ class IndexedDbRepository<T extends AggregateRoot<I>, I extends Identity>
   final String storeName;
   final AggregateEncoder<T> encode;
   final AggregateDecoder<T> decode;
+
+  /// Enumerates the owned entities encoded with an aggregate.
+  ///
+  /// The root is always timestamped. Without this callback, handwritten codecs
+  /// must arrange timestamp maintenance for any owned entities they persist.
+  /// A generated JSON serializer can supply its persistedEntities method.
+  final Iterable<Entity<Identity>> Function(T aggregate)? persistedEntities;
   final int codecVersion;
 
   /// Maximum durable operation receipts. Receipts are never silently pruned.
@@ -345,7 +354,13 @@ class IndexedDbRepository<T extends AggregateRoot<I>, I extends Identity>
   }
 
   @override
-  Future<void> save(T aggregate) async {
+  Future<void> save(T aggregate) => saveWithEvents(
+        aggregate: aggregate,
+        entities: persistedEntities?.call(aggregate) ?? const [],
+        persist: () => _saveAggregate(aggregate),
+      );
+
+  Future<void> _saveAggregate(T aggregate) async {
     _key(aggregate.id);
     final String payload;
     try {
@@ -476,6 +491,10 @@ class IndexedDbRepository<T extends AggregateRoot<I>, I extends Identity>
   /// returns an uncertain result with the prepared operation ID and digest;
   /// it does not abort the transaction. The eventual result/error is observed
   /// internally. A confirmed result observed first wins the cancellation race.
+  ///
+  /// Successful puts stamp updatedAt on detached snapshots immediately before
+  /// writing them. The request and its digest stay unchanged, including on a
+  /// receipt replay. Reload the stored aggregate to obtain its saved timestamp.
   @override
   Future<CommitResult<I>> commitConditional(
     ConditionalCommit<T, I> request, {
@@ -744,6 +763,14 @@ class IndexedDbRepository<T extends AggregateRoot<I>, I extends Identity>
       }
     }
 
+    // Timestamp only writes that passed the conditions. The digest describes
+    // the original immutable request, so stamp detached storage snapshots here
+    // rather than changing a request during preparation or receipt replay.
+    final payloads = <I, String>{
+      for (final mutation in request.mutations)
+        if (mutation.payload != null)
+          mutation.id: _timestampedPayload(mutation.id, mutation.payload!),
+    };
     final revisions = <I, String>{};
     final writes = <Future<Object?>>[];
     for (final key in releasedOwners.keys) {
@@ -762,7 +789,7 @@ class IndexedDbRepository<T extends AggregateRoot<I>, I extends Identity>
         writes.add(store.put({
           'id': _key(mutation.id),
           'codecVersion': codecVersion,
-          'payload': mutation.payload,
+          'payload': payloads[mutation.id],
           'managed': true,
           'revision': revision,
           'uniqueKeys': mutation.uniqueKeys,
@@ -777,6 +804,33 @@ class IndexedDbRepository<T extends AggregateRoot<I>, I extends Identity>
     );
     await Future.wait(writes);
     return _writeReceipt(store, count, result);
+  }
+
+  String _timestampedPayload(I id, String payload) {
+    try {
+      final aggregate = decode(payload);
+      if (aggregate.id != id) {
+        throw const FormatException('Decoded aggregate identity mismatch');
+      }
+      final entities = Set<Entity<Identity>>.identity()
+        ..add(aggregate)
+        ..addAll(persistedEntities?.call(aggregate) ?? const []);
+      final updatedAt = DateTime.now();
+      for (final entity in entities) {
+        entity.updatedAt = updatedAt;
+      }
+      final stamped = encode(aggregate);
+      if (utf8.encode(stamped).length > 1048576) {
+        throw const FormatException('Encoded aggregate exceeds 1 MiB');
+      }
+      return stamped;
+    } catch (error) {
+      throw RepositoryException(
+        'Aggregate $id could not be prepared for persistence',
+        type: RepositoryExceptionType.constraint,
+        cause: error,
+      );
+    }
   }
 
   Future<Object?> _writeReceipt(

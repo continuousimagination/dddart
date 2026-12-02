@@ -1,6 +1,52 @@
 import 'dart:convert';
 
+import 'package:dddart/dddart.dart' show Entity, Identity;
 import 'package:dddart_serialization/dddart_serialization.dart';
+
+/// Optional enumeration of the live entities written by a serializer.
+///
+/// Generated serializers implement this capability without changing timestamps.
+/// Repositories pass the result to `saveWithEvents` at the persistence boundary.
+/// Entity instances are visited by object identity, so shared instances appear
+/// once even when reachable through several fields. Identity references and
+/// immutable domain-event snapshots are not traversed. Embedded aggregate objects
+/// are included because their complete state is serialized into the stored graph.
+///
+/// Handwritten serializers may implement this capability to enumerate their
+/// persisted children explicitly. Merely implementing [JsonSerializer] does not
+/// give a repository enough information to discover an application's object graph.
+// This optional capability is distinct from the serialization contract.
+// ignore: one_member_abstracts
+abstract interface class PersistedEntityGraph<T> {
+  /// Requests enumeration without imposing this capability on JSON serializers.
+  ///
+  /// A handwritten nested serializer must describe the entities it writes before
+  /// a repository can maintain all their timestamps. Fail explicitly if that
+  /// information is absent; ordinary JSON encoding and decoding remain usable.
+  static Iterable<Entity<Identity>> enumerate<T>(
+    JsonSerializer<T> serializer,
+    T object, {
+    Set<Object>? visited,
+  }) {
+    if (serializer is PersistedEntityGraph<T>) {
+      return (serializer as PersistedEntityGraph<T>)
+          .persistedEntities(object, visited: visited);
+    }
+    throw UnsupportedError(
+      '${serializer.runtimeType} must implement PersistedEntityGraph<$T> '
+      'to enumerate its persisted entities for repository timestamp maintenance.',
+    );
+  }
+
+  /// Enumerates persisted entities, sharing [visited] during nested traversal.
+  ///
+  /// Omit [visited] at the outermost call. An implementation must create an
+  /// identity-based set when it is omitted and pass the same set to children.
+  Iterable<Entity<Identity>> persistedEntities(
+    T object, {
+    Set<Object>? visited,
+  });
+}
 
 /// JSON serializers with typed configuration and shared error boundaries.
 ///

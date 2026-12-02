@@ -5,6 +5,12 @@
 
 ## Unreleased
 
+- Refresh updatedAt for basic saves and successful conditional puts while
+  preserving createdAt, stable request digests and receipt replay. Conditional
+  requests remain unchanged; read back the saved snapshot for its timestamp.
+- Allow a persistedEntities callback to include owned entities in the same
+  timestamp update; generated JSON serializers can provide the enumeration.
+
 - Add adapter-local conditional cancellation: prevent dispatch or return an
   uncertain operation identity/digest without aborting an in-flight transaction.
 - Make close a dispatch barrier for calls awaiting database opening; document
