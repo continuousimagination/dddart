@@ -9,10 +9,33 @@ import 'package:idb_shim/idb_client_native.dart';
 import 'package:test/test.dart';
 
 class _BrowserSample extends AggregateRoot<UuidValue> {
-  _BrowserSample({required this.label, UuidValue? id})
+  _BrowserSample(
+      {required this.label, UuidValue? id, super.createdAt, super.updatedAt})
       : super(id: id ?? UuidValue.generate());
 
   final String label;
+}
+
+String _encode(_BrowserSample sample) => jsonEncode({
+      'id': sample.id.uuid,
+      'label': sample.label,
+      'createdAt': sample.createdAt.toIso8601String(),
+      'updatedAt': sample.updatedAt.toIso8601String(),
+    });
+
+_BrowserSample _decode(String payload) {
+  final data = jsonDecode(payload) as Map<String, dynamic>;
+  return _BrowserSample(
+    id: UuidValue.fromString(data['id'] as String),
+    label: data['label'] as String,
+    // The version-1 fixtures predate timestamp fields.
+    createdAt: data['createdAt'] == null
+        ? null
+        : DateTime.parse(data['createdAt'] as String),
+    updatedAt: data['updatedAt'] == null
+        ? null
+        : DateTime.parse(data['updatedAt'] as String),
+  );
 }
 
 class _InterruptedUpgradeFactory implements IdbFactory {
@@ -49,24 +72,18 @@ void main() {
           factory: factory,
           databaseName: databaseName,
           storeName: 'samples',
-          encode: (value) => jsonEncode({
-            'id': value.id.uuid,
-            'label': value.label,
-          }),
-          decode: (value) {
-            final data = jsonDecode(value) as Map<String, dynamic>;
-            return _BrowserSample(
-              id: UuidValue.fromString(data['id'] as String),
-              label: data['label'] as String,
-            );
-          },
+          encode: _encode,
+          decode: _decode,
         );
 
     final first = repository();
     final sample = _BrowserSample(label: 'original');
     try {
       await first.save(sample);
-      expect((await first.getById(sample.id)).label, 'original');
+      final saved = await first.getById(sample.id);
+      expect(saved.label, 'original');
+      expect(saved.createdAt, sample.createdAt);
+      expect(saved.updatedAt, sample.updatedAt);
       await first.close();
 
       final second = repository();
@@ -138,15 +155,8 @@ void main() {
           databaseName: name,
           storeName: 'samples',
           codecVersion: codecVersion,
-          encode: (value) =>
-              jsonEncode({'id': value.id.uuid, 'label': value.label}),
-          decode: (value) {
-            final data = jsonDecode(value) as Map<String, dynamic>;
-            return _BrowserSample(
-              id: UuidValue.fromString(data['id'] as String),
-              label: data['label'] as String,
-            );
-          },
+          encode: _encode,
+          decode: _decode,
         );
     final first = repository(1);
     final incompatible = repository(2);
@@ -192,17 +202,8 @@ void main() {
       factory: _InterruptedUpgradeFactory(factory),
       databaseName: name,
       storeName: 'samples',
-      encode: (value) => jsonEncode({
-        'id': value.id.uuid,
-        'label': value.label,
-      }),
-      decode: (value) {
-        final data = jsonDecode(value) as Map<String, dynamic>;
-        return _BrowserSample(
-          id: UuidValue.fromString(data['id'] as String),
-          label: data['label'] as String,
-        );
-      },
+      encode: _encode,
+      decode: _decode,
     );
     await expectLater(
       interrupted.getById(sample.id),
@@ -232,17 +233,8 @@ void main() {
       databaseName: name,
       storeName: 'samples',
       codecVersion: 2,
-      encode: (value) => jsonEncode({
-        'id': value.id.uuid,
-        'label': value.label,
-      }),
-      decode: (value) {
-        final data = jsonDecode(value) as Map<String, dynamic>;
-        return _BrowserSample(
-          id: UuidValue.fromString(data['id'] as String),
-          label: data['label'] as String,
-        );
-      },
+      encode: _encode,
+      decode: _decode,
     );
     await expectLater(
       incompatible.getById(sample.id),
@@ -256,17 +248,8 @@ void main() {
       factory: factory,
       databaseName: name,
       storeName: 'samples',
-      encode: (value) => jsonEncode({
-        'id': value.id.uuid,
-        'label': value.label,
-      }),
-      decode: (value) {
-        final data = jsonDecode(value) as Map<String, dynamic>;
-        return _BrowserSample(
-          id: UuidValue.fromString(data['id'] as String),
-          label: data['label'] as String,
-        );
-      },
+      encode: _encode,
+      decode: _decode,
     );
     try {
       expect((await repository.getById(sample.id)).label, 'legacy');
@@ -327,15 +310,8 @@ void main() {
         factory: factory,
         databaseName: name,
         storeName: 'samples',
-        encode: (value) =>
-            jsonEncode({'id': value.id.uuid, 'label': value.label}),
-        decode: (value) {
-          final data = jsonDecode(value) as Map<String, dynamic>;
-          return _BrowserSample(
-            id: UuidValue.fromString(data['id'] as String),
-            label: data['label'] as String,
-          );
-        },
+        encode: _encode,
+        decode: _decode,
       );
       await expectLater(
         repository.getById(UuidValue.generate()),

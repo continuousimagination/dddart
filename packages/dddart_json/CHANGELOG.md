@@ -9,6 +9,9 @@ All notable changes to `dddart_json` will be documented in this file.
 
 ### Added
 
+- Generated serializers implement optional `PersistedEntityGraph<T>` enumeration
+  for repository timestamp maintenance across persisted children. Enumeration
+  does not mutate or serialize objects and preserves immutable event snapshots.
 - Concrete `DomainEvent<I>` serializers preserve occurrence UUIDs, event time,
   aggregate identity codecs and context through named metadata parameters.
   Erased identity declarations fail generation. Inaccessible private ancestor

@@ -78,10 +78,13 @@ class _CountingRepository implements Repository<_TestUser, UuidValue> {
   }
 
   @override
-  Future<void> save(_TestUser aggregate) async {
-    saveCalls++;
-    _items[aggregate.id] = aggregate;
-  }
+  Future<void> save(_TestUser aggregate) => saveWithEvents(
+        aggregate: aggregate,
+        persist: () async {
+          saveCalls++;
+          _items[aggregate.id] = aggregate;
+        },
+      );
 
   @override
   Future<void> deleteById(UuidValue id) async {

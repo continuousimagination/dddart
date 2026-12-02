@@ -14,7 +14,8 @@ contract for atomic writes across records in one database.
 3. Supply encode/decode callbacks for a complete snapshot. For a custom ID, share
    an explicit `IdentityCodecRegistry` with the serializer and repository. The
    codec's canonical key must round-trip the typed ID, including its full scope.
-   The decoder must restore that same ID.
+   The decoder must restore that same ID and preserve the aggregate's createdAt
+   and updatedAt timestamps. These fields are part of the saved snapshot.
 4. Await saves and deletes. They finish when the transaction commits. Loading
    a missing ID raises a typed `RepositoryException` with type `notFound`.
 
@@ -22,6 +23,16 @@ The [browser CRUD example in the tests](test/browser_repository_test.dart)
 shows setup, save, read, and reopen. See the [typed identity contract](test/typed_identity_contract.dart)
 for a complete custom codec and a conditional write. Browser storage is scoped
 to an origin and is subject to quota and eviction.
+
+Basic save refreshes updatedAt before encoding the aggregate for persistence;
+createdAt is preserved. If the encoded aggregate owns other Entity objects,
+provide the optional `persistedEntities` callback to enumerate them. A generated
+JSON serializer exposes `persistedEntities` for this purpose; handwritten codecs
+must enumerate their owned entities themselves. The default refreshes the root
+only. With the callback, all persisted entities receive the same save timestamp.
+If persistence fails, the helper restores each prior in-memory timestamp unless
+another caller has changed it in the meantime.
+An uncertain write still requires reloading or reconciliation.
 
 ## Conditional transactions
 
@@ -31,6 +42,15 @@ read/write transaction. Revisions are opaque and change on every put, including
 after deleting and recreating an ID. Ordinary CRUD rejects records already
 managed by conditional writes. Use the conditional workflow from the first
 write for records that need it.
+
+Conditional puts refresh updatedAt on the detached snapshot and its enumerated
+owned entities written to storage after the conditions pass. They do not mutate
+the request or its digest, and
+replaying a saved receipt does not write or refresh a timestamp again. Reload
+the aggregate after a confirmed commit to obtain its stored updatedAt. The
+timestamp is not the revision token used for conflict detection. The
+`persistedEntities` callback receives that detached decoded snapshot, never the
+original request object.
 
 Supply the complete desired set of normalized unique values with each put.
 Omitted claims are released. A stale revision or unique collision is a

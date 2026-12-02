@@ -42,7 +42,6 @@ class Order extends AggregateRoot<UuidValue> {
   void place() {
     if (_placed) throw StateError('The order is already placed');
     _placed = true;
-    touch();
     raiseEvent(OrderPlaced(aggregateId: id));
   }
 }

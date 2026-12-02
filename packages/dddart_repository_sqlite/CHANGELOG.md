@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Refresh root and owned-entity save timestamps using generated serialization
+  graph enumeration and the shared save lifecycle.
+
 - Generated repositories accept an optional `eventPublisher` and publish safely
   captured pending events after the transaction commits through core shared code.
 

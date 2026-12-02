@@ -23,6 +23,12 @@ when the payload is identical. Delete/recreate never revives an earlier revision
 Revisions are infrastructure metadata; domain identity and timestamps remain
 independent. Treat tokens as opaque and scoped to the repository/aggregate.
 
+Ordinary and conditional aggregate saves refresh `updatedAt` before persistence.
+This timestamp is separate from the opaque revision and does not establish
+concurrency safety. A rejected conditional write leaves the persisted timestamp
+unchanged. The shared save helper restores the caller's previous timestamp when
+the persistence callback throws; uncertain results still require reconciliation.
+
 `ExpectedRevision.absent()` means create-if-absent for saves. A matching condition
 on a missing record is a confirmed conflict. Conditional delete with an absent
 condition is a successful no-op when missing and a conflict when present.

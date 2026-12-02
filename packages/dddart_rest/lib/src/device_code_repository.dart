@@ -64,10 +64,12 @@ final class InMemoryDeviceCodeRepository<T extends DeviceCode>
   }
 
   @override
-  Future<void> save(T aggregate) {
-    _storage[aggregate.id] = aggregate;
-    return Future.value();
-  }
+  Future<void> save(T aggregate) => saveWithEvents(
+        aggregate: aggregate,
+        persist: () async {
+          _storage[aggregate.id] = aggregate;
+        },
+      );
 
   @override
   Future<void> deleteById(UuidValue id) {

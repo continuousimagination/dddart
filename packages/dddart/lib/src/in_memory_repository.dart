@@ -1,4 +1,5 @@
 import 'package:dddart/src/aggregate_root.dart';
+import 'package:dddart/src/entity.dart';
 import 'package:dddart/src/event_publisher.dart';
 import 'package:dddart/src/identity.dart';
 import 'package:dddart/src/repository.dart';
@@ -18,7 +19,14 @@ import 'package:logging/logging.dart';
 class InMemoryRepository<T extends AggregateRoot<I>, I extends Identity>
     implements Repository<T, I> {
   /// Creates instance-local storage with optional originated-event publication.
-  InMemoryRepository({this.eventPublisher});
+  InMemoryRepository({this.eventPublisher, this.persistedEntities});
+
+  /// Enumerates owned entities written with a root; the root is always included.
+  ///
+  /// Supply this for aggregates containing child entities. Generic storage cannot
+  /// discover application fields; a generated serializer's persistedEntities
+  /// method can be passed directly.
+  final Iterable<Entity<Identity>> Function(T aggregate)? persistedEntities;
 
   /// Shared publisher used after successful saves; null preserves manual events.
   final EventPublisher? eventPublisher;
@@ -50,6 +58,7 @@ class InMemoryRepository<T extends AggregateRoot<I>, I extends Identity>
   @override
   Future<void> save(T aggregate) => saveWithEvents(
         aggregate: aggregate,
+        entities: persistedEntities?.call(aggregate) ?? const [],
         persist: () => _saveAggregate(aggregate),
         publisher: eventPublisher,
       );

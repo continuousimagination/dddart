@@ -9,6 +9,9 @@ import 'package:dddart_serialization/dddart_serialization.dart';
 ///
 /// This is an event repository record and publication contract. It must never be
 /// appended to an aggregate's public REST JSON or serialized pending-event list.
+/// Its lifecycle timestamps mirror the source event's immutable metadata;
+/// inserting the occurrence does not call `touch()` on it. Event history records
+/// persistence time separately as `RecordedEvent.ingestedAt`.
 class EventEnvelope extends AggregateRoot<Identity> {
   /// Associates one event occurrence with its logical aggregate stream.
   EventEnvelope({required this.aggregate, required this.event})
