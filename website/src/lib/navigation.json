@@ -1,0 +1,62 @@
+{
+  "Start here": [
+    {
+      "slug": "philosophy",
+      "label": "Why DDDart"
+    },
+    {
+      "slug": "getting-started",
+      "label": "Build your first model"
+    },
+    {
+      "slug": "reference/git_installation",
+      "label": "Add DDDart to an existing app"
+    }
+  ],
+  "Model a domain": [
+    {
+      "slug": "modeling",
+      "label": "Entities and value objects"
+    },
+    {
+      "slug": "packages/dddart/identity_guide",
+      "label": "Typed identities"
+    },
+    {
+      "slug": "packages/dddart/domain_events_guide",
+      "label": "Domain events"
+    }
+  ],
+  "Build an application": [
+    {
+      "slug": "contracts",
+      "label": "Share contracts"
+    },
+    {
+      "slug": "repositories",
+      "label": "Choose a repository"
+    },
+    {
+      "slug": "serialization",
+      "label": "Generate JSON"
+    },
+    {
+      "slug": "http",
+      "label": "Expose an HTTP API"
+    }
+  ],
+  "Examples and reference": [
+    {
+      "slug": "examples",
+      "label": "Browse examples"
+    },
+    {
+      "slug": "packages",
+      "label": "Choose packages and adapters"
+    },
+    {
+      "slug": "reference/public_api",
+      "label": "Supported public API"
+    }
+  ]
+}
