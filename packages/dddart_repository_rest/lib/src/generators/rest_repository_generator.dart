@@ -471,6 +471,7 @@ class RestRepositoryGenerator
     late String revision;
     await saveWithEvents(
       aggregate: aggregate,
+      entities: _serializer.persistedEntities(aggregate),
       persist: () async { revision = await _saveConditional(aggregate, expected); },
       publisher: eventPublisher,
     );
@@ -532,6 +533,7 @@ class RestRepositoryGenerator
   @override
   Future<void> save($className aggregate) => saveWithEvents(
     aggregate: aggregate,
+    entities: _serializer.persistedEntities(aggregate),
     persist: () => _saveAggregate(aggregate),
     publisher: eventPublisher,
   );

@@ -61,7 +61,6 @@ class Reservation extends AggregateRoot<UuidValue> {
   void confirm() {
     if (_confirmed) throw StateError('This reservation is already confirmed');
     _confirmed = true;
-    touch();
     raiseEvent(ReservationConfirmed(
       aggregateId: id,
       guestName: guestName,

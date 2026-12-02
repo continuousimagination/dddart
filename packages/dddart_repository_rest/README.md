@@ -29,6 +29,13 @@ interface and handwritten subclass for query parameters, result bounds and
 continuation rules. The [custom sample](example/custom_repository_example.dart)
 contains the complete owning-library layout.
 
+Save methods refresh the submitted aggregate graph's `updatedAt` values before
+serializing the HTTP request. The server may assign its own persisted values,
+including another `updatedAt`. `save` returns `void`, and `saveConditional`
+returns the server revision; neither copies response fields into the caller's
+aggregate. Read it back with `getById`, or `getVersioned` when you also need its
+revision, to obtain authoritative server-maintained values after a save.
+
 Versioned reads and conditional operations use strong server ETags and HTTP
 preconditions. The server must implement the matching atomic capability;
 generation cannot create concurrency guarantees in a plain CRUD backend.

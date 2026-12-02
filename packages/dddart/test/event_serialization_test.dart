@@ -408,6 +408,5 @@ class TestAggregate extends AggregateRoot<UuidValue> {
         fullName: fullName,
       ),
     );
-    touch();
   }
 }

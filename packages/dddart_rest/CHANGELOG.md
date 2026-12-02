@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Device-code saves use the shared persistence lifecycle to refresh `updatedAt`
+  before storing the grant, matching the other built-in repositories.
 - Explicit per-operation public, authenticated and custom access policies replace
   implicit authorization hooks. Typed caller/operation contexts support anonymous
   access and application-owned query scope on every collection path.

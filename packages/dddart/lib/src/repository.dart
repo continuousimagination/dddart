@@ -33,6 +33,13 @@ abstract interface class Repository<T extends AggregateRoot<I>,
   /// whether to insert or update based on the aggregate's ID.
   ///
   /// The [aggregate] parameter is the aggregate root to save.
+  /// Implementations refresh its updatedAt immediately before serializing the
+  /// persisted state, including timestamps of owned entities written with it.
+  /// Callers do not need to touch aggregates before saving.
+  /// Custom implementations can use saveWithEvents without an event publisher
+  /// to share this behavior, supplying owned entities through its entities
+  /// argument. Preserve createdAt and use separate revision tokens
+  /// for optimistic concurrency; timestamps are not guaranteed to be unique.
   ///
   /// Throws [RepositoryException] if the operation fails. The exception type
   /// will vary based on the failure reason:

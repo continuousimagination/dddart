@@ -78,7 +78,6 @@ class UserAggregate extends AggregateRoot<UuidValue> {
     }
 
     _emailVerified = true;
-    touch();
   }
 
   /// Deactivates the user account.
@@ -90,7 +89,6 @@ class UserAggregate extends AggregateRoot<UuidValue> {
     }
 
     _isActive = false;
-    touch();
   }
 
   @override

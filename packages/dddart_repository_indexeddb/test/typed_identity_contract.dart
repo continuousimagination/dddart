@@ -31,13 +31,19 @@ class ScopedCodec implements IdentityCodec<ScopedId> {
 }
 
 class ScopedAggregate extends AggregateRoot<ScopedId> {
-  ScopedAggregate({required super.id, required this.label});
+  ScopedAggregate(
+      {required super.id,
+      required this.label,
+      super.createdAt,
+      super.updatedAt});
   final String label;
 }
 
 String encodeScoped(ScopedAggregate aggregate) => jsonEncode({
       'id': const ScopedCodec().toJson(aggregate.id),
       'label': aggregate.label,
+      'createdAt': aggregate.createdAt.toIso8601String(),
+      'updatedAt': aggregate.updatedAt.toIso8601String(),
     });
 
 ScopedAggregate decodeScoped(String snapshot) {
@@ -45,6 +51,8 @@ ScopedAggregate decodeScoped(String snapshot) {
   return ScopedAggregate(
     id: const ScopedCodec().fromJson(data['id']),
     label: data['label'] as String,
+    createdAt: DateTime.parse(data['createdAt'] as String),
+    updatedAt: DateTime.parse(data['updatedAt'] as String),
   );
 }
 
@@ -71,7 +79,7 @@ class _TextCodec implements IdentityCodec<_TextId> {
 }
 
 class _TextAggregate extends AggregateRoot<_TextId> {
-  _TextAggregate({required super.id});
+  _TextAggregate({required super.id, super.createdAt, super.updatedAt});
 }
 
 class _TrackingFactory implements IdbFactory {
@@ -113,9 +121,19 @@ void typedIdentityContract(IdbFactory Function() createFactory) {
       databaseName: name,
       storeName: 'aggregates',
       identityCodecs: codecs,
-      encode: (value) => jsonEncode(value.id.value),
-      decode: (value) =>
-          _TextAggregate(id: _TextId(jsonDecode(value) as String)),
+      encode: (value) => jsonEncode({
+        'id': value.id.value,
+        'createdAt': value.createdAt.toIso8601String(),
+        'updatedAt': value.updatedAt.toIso8601String(),
+      }),
+      decode: (value) {
+        final data = jsonDecode(value) as Map<String, dynamic>;
+        return _TextAggregate(
+          id: _TextId(data['id'] as String),
+          createdAt: DateTime.parse(data['createdAt'] as String),
+          updatedAt: DateTime.parse(data['updatedAt'] as String),
+        );
+      },
     );
     final ids = [
       const _TextId(''),

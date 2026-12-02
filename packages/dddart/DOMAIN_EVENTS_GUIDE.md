@@ -49,6 +49,14 @@ a repository already configured to publish events, because two publication owner
 can duplicate delivery. The wrapper exposes basic CRUD and does not automatically
 forward an underlying repository's optional conditional capability.
 
+The helper also refreshes the aggregate's and enumerated owned entities'
+`updatedAt` before persistence, with or without a publisher. Build serialized
+data inside its persistence callback.
+Domain methods should not call `touch()` for unsaved edits. A persistence failure
+restores the prior in-memory timestamps; publication failure keeps the saved ones.
+See [save timestamps](README.md#save-timestamps) for uncertainty and transaction
+behavior. Pending event occurrence timestamps are not changed by this helper.
+
 For SQL repositories, publication associated with an outer transaction waits for
 confirmed commit and runs after its locks are released. Rollback discards that
 post-commit publication. Conditional operations own their commit; see

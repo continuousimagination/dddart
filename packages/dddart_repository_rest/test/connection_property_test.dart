@@ -15,12 +15,19 @@ void main() {
   group('Connection Property Tests', () {
     late TestServer testServer;
     late RestConnection connection;
+    late InMemoryRepository<TestUser, UuidValue> serverRepository;
 
     setUp(() async {
       // Create test server with in-memory repository
-      testServer = await createTestServer<TestUser>(
-        path: '/users',
-        serializer: TestUserJsonSerializer(),
+      serverRepository = InMemoryRepository<TestUser, UuidValue>();
+      testServer = await createMultiResourceTestServer(
+        resources: {
+          '/users': CrudResource<TestUser, UuidValue, void>(
+            path: '/users',
+            repository: serverRepository,
+            serializer: TestUserJsonSerializer(),
+          ),
+        },
         port: 8781,
       );
 
@@ -105,7 +112,8 @@ void main() {
     });
 
     // **Feature: rest-repository, Property 14: Integration test round-trip preserves data**
-    test('Property 14: integration round-trip preserves all data', () async {
+    test('Property 14: integration round-trip preserves persisted data',
+        () async {
       // Run property test with 100 iterations
       for (var i = 0; i < 100; i++) {
         // Generate random user
@@ -116,16 +124,17 @@ void main() {
 
         // Save to REST repository → HTTP → in-memory repository
         await repository.save(user);
+        final stored = await serverRepository.getById(user.id);
 
         // Retrieve from in-memory repository → HTTP → REST repository
         final retrieved = await repository.getById(user.id);
 
-        // Verify all data is preserved through the round-trip
+        // Business fields are preserved; updatedAt comes from server storage.
         expect(retrieved.id, equals(user.id));
         expect(retrieved.name, equals(user.name));
         expect(retrieved.email, equals(user.email));
         expect(retrieved.createdAt, equals(user.createdAt));
-        expect(retrieved.updatedAt, equals(user.updatedAt));
+        expect(retrieved.updatedAt, equals(stored.updatedAt));
       }
     });
   });

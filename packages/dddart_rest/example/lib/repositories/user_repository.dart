@@ -30,6 +30,13 @@ abstract interface class UserRepository implements Repository<User, UuidValue> {
 /// Instance-local user repository for this runnable example.
 final class InMemoryUserRepository extends InMemoryRepository<User, UuidValue>
     implements UserRepository {
+  InMemoryUserRepository()
+      : super(
+          persistedEntities: (user) => [
+            if (user.profile case final profile?) profile,
+          ],
+        );
+
   @override
   Future<UserPage> list({required int skip, required int take}) async {
     return _page(getAllSync(), skip: skip, take: take);

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Generated saves refresh submitted aggregate-graph timestamps before HTTP
+  serialization. Server-maintained values, including a server's own `updatedAt`,
+  require a subsequent read; saves do not hydrate the caller's aggregate.
+
 - Generated repositories accept an optional `eventPublisher` and await separate
   event publication after successful public aggregate CRUD. Failed publication
   leaves the event pending without failing an already successful save.

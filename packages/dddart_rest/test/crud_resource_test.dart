@@ -67,9 +67,12 @@ class MockRepository implements Repository<TestUser, UuidValue> {
   }
 
   @override
-  Future<void> save(TestUser aggregate) async {
-    _storage[aggregate.id] = aggregate;
-  }
+  Future<void> save(TestUser aggregate) => saveWithEvents(
+        aggregate: aggregate,
+        persist: () async {
+          _storage[aggregate.id] = aggregate;
+        },
+      );
 
   @override
   Future<void> deleteById(UuidValue id) async {

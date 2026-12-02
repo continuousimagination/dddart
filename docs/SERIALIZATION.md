@@ -28,6 +28,30 @@ Map encoding does not run a JSON encoder: a misbehaving codec can return a value
 that only fails when the caller subsequently encodes the map. Codec outputs must
 be JSON-compatible, and their keys must be reversible and collision-free.
 
+## Persisted entity enumeration
+
+Generated serializers also implement the optional `PersistedEntityGraph<T>`
+capability. `persistedEntities(object)` enumerates the live entities represented
+by serialized fields, including children reached through nullable fields,
+collections and value objects. Repositories pass these entities to
+`saveWithEvents(entities: ...)` so timestamps are refreshed before encoding the
+stored state. Enumeration itself does not mutate or serialize objects.
+
+The traversal tracks object identity, includes each instance once, and terminates
+cycles; it does not make cyclic graphs JSON-serializable. Identity references are
+leaves. Embedded aggregate objects are included because their complete state is
+written into the containing document. Domain-event snapshots are excluded to
+preserve their historical contents.
+
+Handwritten serializers retain their existing `JsonSerializer` contract for
+encoding and decoding. When a generated graph reaches a handwritten serializer,
+that serializer must implement `PersistedEntityGraph` and enumerate the entities
+it actually writes, or return an empty iterable if it writes no live entities.
+Missing capability throws an explicit `UnsupportedError` during enumeration;
+ordinary serialization remains available. A custom repository can instead
+supply its own entity iterable. There is no automatic reflection over arbitrary
+application objects or untyped fields.
+
 ## Error boundaries
 
 | Failure | Result |

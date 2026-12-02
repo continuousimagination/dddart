@@ -16,6 +16,8 @@ void main() {
       'position, payload and occurrence are committed in one guarded transaction',
       () async {
     final requests = <Map<String, dynamic>>[];
+    final ingestedAt = DateTime.utc(2026, 11, 29);
+    final occurredAt = DateTime.utc(2000);
     final httpClient = MockClient((request) async {
       final json = jsonDecode(request.body) as Map<String, dynamic>;
       requests.add(json);
@@ -40,15 +42,22 @@ void main() {
       aggregate: aggregate,
       event: StoredEvent<Identity, Identity>(
         id: UuidValue.generate(),
-        createdAt: DateTime.now().toUtc(),
+        createdAt: occurredAt,
         aggregateId: aggregate.id,
         eventType: 'changed.v1',
         eventJson: '{}',
       ),
     );
-    final store =
-        DynamoAggregateEventRepository(client: sdk, tableName: 'test_events');
-    expect((await store.append(envelope)).position, 1);
+    final store = DynamoAggregateEventRepository(
+      client: sdk,
+      tableName: 'test_events',
+      clock: () => ingestedAt,
+    );
+    final accepted = await store.append(envelope);
+    expect(accepted.position, 1);
+    expect(accepted.ingestedAt, ingestedAt);
+    expect(accepted.envelope.event.updatedAt, occurredAt);
+    expect(envelope.event.updatedAt, occurredAt);
     final transaction = requests.singleWhere(
       (request) => request.containsKey('TransactItems'),
     )['TransactItems'] as List;
@@ -58,6 +67,8 @@ void main() {
       contains('attribute_not_exists(pk)'),
     );
     expect((transaction[1] as Map)['Put']['Item']['position']['N'], '1');
+    expect((transaction[1] as Map)['Put']['Item']['ingestedAt']['S'],
+        ingestedAt.toIso8601String());
     expect(
       (transaction.last as Map)['Put']['Item']['pk']['S'],
       'e#${jsonEncode(['uuid', (envelope.id as UuidValue).uuid])}',

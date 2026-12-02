@@ -5,6 +5,13 @@
 
 ## Unreleased
 
+- Maintain aggregate and enumerated owned-entity `updatedAt` at the persistence boundary through the shared
+  save helper, including ordinary and conditional saves. Restore the caller's
+  previous timestamp when persistence fails without undoing newer changes.
+- Clarify save-time timestamp semantics and remove timestamp updates from example
+  domain mutators. Preserve saved timestamps in detached in-memory snapshots.
+- Add optional owned-entity enumeration to in-memory repositories; generated
+  serializers can supply it without changing domain model base classes.
 
 - Breaking: DomainEvent<A, E> independently types aggregate and event IDs. The base constructor requires eventId; concrete events own generation. AggregateRoot keeps one type parameter and accepts any event identity kind.
 - Export the portable conditional repository capability with concrete aggregate
