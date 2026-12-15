@@ -1,10 +1,12 @@
 ---
 import { getCollection } from 'astro:content';
+import { Code } from 'astro:components';
+import quickstarts from '../../../../docs/quickstarts/workflows.json';
 import Base from '../../layouts/Base.astro';
 import DocsNav from '../../components/DocsNav.astro';
 import { githubSource } from '../../lib/repository';
 import { base, doc } from '../../lib/site';
-import { exampleFiles } from '../../lib/example-files';
+import { exampleFiles, readQuickstart } from '../../lib/example-files';
 import { guides, publishedRoutes } from '../../lib/repository-docs';
 import { readDocument } from '../../lib/documents';
 export async function getStaticPaths() {
@@ -16,6 +18,11 @@ const { Content, headings, title, description, slug, section } = await readDocum
 const sections = headings.filter(heading => heading.depth === 2);
 const project = /^docs\/quickstarts\/([^/]+)\/README\.md$/.exec(entry.id)?.[1];
 const files = project ? exampleFiles.filter(file => file.projectPath === 'docs/quickstarts/' + project) : [];
+const workflow = quickstarts.workflows.find(item => item.name === project);
+const commands = workflow?.commandsFiles
+  .filter(name => name === 'setup.sh' || name === 'commands.sh')
+  .map(name => readQuickstart(`docs/quickstarts/${project}/${name}`).trimEnd()).join('\n');
+const service = workflow && workflow.service !== 'none' && sections.find(h => h.text.startsWith('Start '));
 const current = guides.findIndex(guide => guide.slug === slug);
 const previous = guides[current - 1];
 const next = current >= 0 ? guides[current + 1] : undefined;
@@ -41,6 +48,16 @@ const next = current >= 0 ? guides[current + 1] : undefined;
             {files.map(file => <a href={file.url}><code>{file.name}</code></a>)}
           </nav>
         </details>}
+        {commands && <details class="download-help">
+          <summary>Using the ZIP</summary>
+          <div class="prose">
+            <p>Unzip the app outside the repository. Open a terminal in the <code>{project}</code> folder
+              containing <code>pubspec.yaml</code>. The files are ready, so you can skip creating them by hand.</p>
+            <p>Check the prerequisites below. {service && <><a href={`#${service.slug}`}>{service.text}</a> first. </>}
+              With Dart, Git and network access, run these commands from that folder.</p>
+            <Code code={commands} lang="sh" theme="github-dark" />
+          </div>
+        </details>}
         {sections.length > 1 && <details class="section-jump">
           <summary>On this page</summary>
           <nav aria-label="On this page">
@@ -63,6 +80,8 @@ const next = current >= 0 ? guides[current + 1] : undefined;
   .download:hover { background: #00524e; }
   .guide-jumps { display: flex; align-items: start; column-gap: 1.5rem; flex-wrap: wrap; font-size: 13px; }
   .guide-jumps details { color: var(--teal); margin-bottom: 20px; }
+  .guide-jumps details[open] { flex-basis: 100%; min-width: 0; }
+  .download-help .prose { color: var(--ink); margin-top: 1rem; }
   .guide-jumps summary { cursor: pointer; font-weight: 600; }
   .guide-jumps nav { display: grid; margin: .5rem 0 0 .4rem; border-left: 2px solid var(--line); padding-left: 1rem; }
   .guide-jumps a { padding: .35rem 0; overflow-wrap: anywhere; }

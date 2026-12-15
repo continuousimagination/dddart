@@ -110,6 +110,14 @@ for (const workflow of workflows) {
   checkPubspecLink(hrefs(guide, '//article//a/@href'), guide, projectPath + '/' + pubspec.source);
   const links = hrefs(guide, '//main//a/@href');
   assert.ok(links.includes(`/dddart/downloads/${workflow.name}.zip`), `Missing app download in ${guide}`);
+  const expected = workflow.commandsFiles.filter(file => file !== 'guide_commands.sh')
+    .map(file => snippets[projectPath + '/' + file].text.trim()).join('\n');
+  const help = '//details[@class="download-help"]';
+  assert.equal(xpath(guide, `string(${help}//pre/code)`).trim(), expected, `ZIP commands in ${guide}`);
+  if (workflow.service !== 'none') {
+    assert.ok(hrefs(guide, help + '//a/@href').some(link => link.startsWith('#start-')),
+      `Missing database setup link in ${guide}`);
+  }
   for (const { source } of workflow.files) {
     assert.ok(links.includes(pages.get(projectPath + '/' + source)), `Missing file ${source} in ${guide}`);
   }
