@@ -33,7 +33,11 @@ Future<void> main() async {
     print('✓ Database tables created');
 
     // Create a new user
+    // A fixed starting time makes the first save visible even on coarse clocks.
+    final initialTime = DateTime.utc(2000);
     final user = SimpleUser(
+      createdAt: initialTime,
+      updatedAt: initialTime,
       name: 'Alice Johnson',
       email: 'alice@example.com',
       age: 28,
@@ -53,6 +57,10 @@ Future<void> main() async {
     // Retrieve the user by ID
     print('\n--- Retrieving User ---');
     final retrievedUser = await repository.getById(user.id);
+    if (retrievedUser.createdAt != initialTime ||
+        !retrievedUser.updatedAt.isAfter(initialTime)) {
+      throw StateError('Expected the first save to change only updatedAt');
+    }
     print('ID: ${retrievedUser.id}');
     print('Name: ${retrievedUser.name}');
     print('Email: ${retrievedUser.email}');
@@ -70,13 +78,22 @@ Future<void> main() async {
       age: 29, // Updated age
       isActive: retrievedUser.isActive,
       createdAt: retrievedUser.createdAt,
-      updatedAt: DateTime.now(),
+      updatedAt: retrievedUser.updatedAt,
     );
+    if (updatedUser.updatedAt != retrievedUser.updatedAt) {
+      throw StateError('The edit changed the last save time');
+    }
     await repository.save(updatedUser);
     print('✓ User updated');
 
     // Retrieve again to verify update
     final verifyUser = await repository.getById(user.id);
+    if (verifyUser.email != updatedUser.email ||
+        verifyUser.age != updatedUser.age ||
+        verifyUser.createdAt != retrievedUser.createdAt ||
+        !verifyUser.updatedAt.isAtSameMomentAs(updatedUser.updatedAt)) {
+      throw StateError('The updated user or timestamps did not round-trip');
+    }
     print('Updated Email: ${verifyUser.email}');
     print('Updated Age: ${verifyUser.age}');
 

@@ -1,43 +1,24 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dddart_webhooks/dddart_webhooks.dart';
 import 'package:dddart_webhooks_slack/dddart_webhooks_slack.dart';
 import 'package:shelf/shelf.dart';
-import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_router/shelf_router.dart';
 
-/// Example demonstrating Slack slash command webhook handling.
-///
-/// This example shows:
-/// - Using SlackWebhookVerifier for signature verification
-/// - Handling form-encoded Slack slash command payloads
-/// - Processing different slash commands
-/// - Responding with formatted Slack messages
-/// - Using response_url for delayed responses
-/// - Using WebhookResource directly with Shelf Router
+import 'lib/local_server.dart';
 
-void main() async {
-  // Get Slack signing secret from environment
-  final signingSecret = Platform.environment['SLACK_SIGNING_SECRET'];
-  if (signingSecret == null) {
-    print('Error: SLACK_SIGNING_SECRET environment variable not set');
-    print('');
-    print('Get your signing secret from:');
-    print(
-      'https://api.slack.com/apps → Your App → Basic Information → App Credentials',
-    );
-    print('');
-    print('Then run:');
-    print('export SLACK_SIGNING_SECRET="your-signing-secret"');
-    print('dart run slash_command_example.dart');
-    exit(1);
-  }
+const _path = '/slack/commands';
 
-  // Create webhook resource
+/// Verify a slash command and send one immediate reply to the invoking user.
+Future<void> main() => serveSlack(_path, buildHandler);
+
+/// The server and the in-process tests use this same route.
+Handler buildHandler(String? signingSecret) {
   final webhook = WebhookResource<SlackSlashCommand, SlackVerificationResult>(
-    path: '/slack/commands',
-    verifier: SlackWebhookVerifier(signingSecret: signingSecret),
+    path: _path,
+    verifier: SlackWebhookVerifier(
+      signingSecret: requireSigningSecret(signingSecret),
+    ),
     deserializer: (body) => WebhookDeserializers.form(
       body,
       SlackSlashCommand.fromForm,
@@ -45,252 +26,22 @@ void main() async {
     handler: _handleSlashCommand,
   );
 
-  // Create router and register webhook
-  final router = Router();
-  router.post(webhook.path, webhook.handleRequest);
-
-  // Start server
-  final server = await shelf_io.serve(
-    router.call,
-    InternetAddress.anyIPv4,
-    8080,
-  );
-  print('Listening on http://localhost:${server.port}/slack/commands');
-  print('Set the Request URL for your slash command to your public HTTPS '
-      'address followed by /slack/commands.');
-  print('Press Ctrl+C to stop');
-
-  // Keep server running
-  await ProcessSignal.sigint.watch().first;
-  await server.close();
-  print('Server stopped');
+  final router = Router()..post(webhook.path, webhook.handleRequest);
+  return router.call;
 }
 
-/// Handler for verified Slack slash commands
 Future<Response> _handleSlashCommand(
   SlackSlashCommand command,
-  SlackVerificationResult _,
+  SlackVerificationResult verification,
 ) async {
-  print('Received Slack slash command:');
-  print('  Command: ${command.command}');
-  print('  Text: ${command.text}');
-  print('  User: ${command.userName} (${command.userId})');
-  print('  Team: ${command.teamId}');
-  print('  Channel: ${command.channelId}');
-
-  // Process command and generate response
-  final response = await _processCommand(command);
-
+  // Keep the command text, user details and temporary response URL private.
+  final text = switch (command.command) {
+    '/status' => 'The demo is running.',
+    '/help' => 'Try /status to check the demo.',
+    _ => 'Unknown command. Try /help.',
+  };
   return Response.ok(
-    jsonEncode(response),
+    jsonEncode({'response_type': 'ephemeral', 'text': text}),
     headers: {'Content-Type': 'application/json'},
   );
-}
-
-/// Process the slash command and generate a Slack-formatted response
-Future<Map<String, dynamic>> _processCommand(SlackSlashCommand command) async {
-  switch (command.command) {
-    case '/weather':
-      return _handleWeatherCommand(command);
-
-    case '/help':
-      return _handleHelpCommand(command);
-
-    case '/status':
-      return _handleStatusCommand(command);
-
-    case '/echo':
-      return _handleEchoCommand(command);
-
-    default:
-      return {
-        'response_type': 'ephemeral',
-        'text':
-            'Unknown command: ${command.command}. Type `/help` for available commands.',
-      };
-  }
-}
-
-/// Handle /weather command
-Map<String, dynamic> _handleWeatherCommand(SlackSlashCommand command) {
-  final location = command.text.trim();
-
-  if (location.isEmpty) {
-    return {
-      'response_type': 'ephemeral',
-      'text': 'Please specify a location: `/weather San Francisco`',
-    };
-  }
-
-  // In a real app, you would call a weather API here
-  return {
-    'response_type': 'in_channel',
-    'text': 'Weather for $location',
-    'blocks': [
-      {
-        'type': 'section',
-        'text': {
-          'type': 'mrkdwn',
-          'text': '*Weather for $location* 🌤️',
-        },
-      },
-      {
-        'type': 'section',
-        'fields': [
-          {
-            'type': 'mrkdwn',
-            'text': '*Temperature:*\n72°F (22°C)',
-          },
-          {
-            'type': 'mrkdwn',
-            'text': '*Conditions:*\nPartly Cloudy',
-          },
-          {
-            'type': 'mrkdwn',
-            'text': '*Humidity:*\n65%',
-          },
-          {
-            'type': 'mrkdwn',
-            'text': '*Wind:*\n10 mph NW',
-          },
-        ],
-      },
-      {
-        'type': 'context',
-        'elements': [
-          {
-            'type': 'mrkdwn',
-            'text': '🔄 Updated just now',
-          },
-        ],
-      },
-    ],
-  };
-}
-
-/// Handle /help command
-Map<String, dynamic> _handleHelpCommand(SlackSlashCommand command) {
-  return {
-    'response_type': 'ephemeral',
-    'text': 'Available Commands',
-    'blocks': [
-      {
-        'type': 'header',
-        'text': {
-          'type': 'plain_text',
-          'text': '📚 Available Commands',
-        },
-      },
-      {
-        'type': 'section',
-        'text': {
-          'type': 'mrkdwn',
-          'text': '''
-*Weather Commands:*
-• `/weather [location]` - Get current weather for a location
-
-*System Commands:*
-• `/status` - Check system status
-• `/help` - Show this help message
-
-*Utility Commands:*
-• `/echo [message]` - Echo back your message
-''',
-        },
-      },
-      {
-        'type': 'divider',
-      },
-      {
-        'type': 'context',
-        'elements': [
-          {
-            'type': 'mrkdwn',
-            'text': 'Need more help? Contact your administrator.',
-          },
-        ],
-      },
-    ],
-  };
-}
-
-/// Handle /status command
-Map<String, dynamic> _handleStatusCommand(SlackSlashCommand command) {
-  return {
-    'response_type': 'in_channel',
-    'text': 'System Status',
-    'blocks': [
-      {
-        'type': 'header',
-        'text': {
-          'type': 'plain_text',
-          'text': '✅ System Status',
-        },
-      },
-      {
-        'type': 'section',
-        'fields': [
-          {
-            'type': 'mrkdwn',
-            'text': '*API Server:*\n✅ Operational',
-          },
-          {
-            'type': 'mrkdwn',
-            'text': '*Database:*\n✅ Connected',
-          },
-          {
-            'type': 'mrkdwn',
-            'text': '*Uptime:*\n99.9%',
-          },
-          {
-            'type': 'mrkdwn',
-            'text': '*Response Time:*\n45ms',
-          },
-        ],
-      },
-      {
-        'type': 'section',
-        'text': {
-          'type': 'mrkdwn',
-          'text':
-              '*Recent Activity:*\n• 1,234 requests in the last hour\n• 0 errors\n• Average response time: 42ms',
-        },
-      },
-    ],
-  };
-}
-
-/// Handle /echo command
-Map<String, dynamic> _handleEchoCommand(SlackSlashCommand command) {
-  final message = command.text.trim();
-
-  if (message.isEmpty) {
-    return {
-      'response_type': 'ephemeral',
-      'text': 'Please provide a message to echo: `/echo Hello, World!`',
-    };
-  }
-
-  return {
-    'response_type': 'in_channel',
-    'text': message,
-    'blocks': [
-      {
-        'type': 'section',
-        'text': {
-          'type': 'mrkdwn',
-          'text': '💬 *Echo:*\n$message',
-        },
-      },
-      {
-        'type': 'context',
-        'elements': [
-          {
-            'type': 'mrkdwn',
-            'text': 'Sent by <@${command.userId}>',
-          },
-        ],
-      },
-    ],
-  };
 }

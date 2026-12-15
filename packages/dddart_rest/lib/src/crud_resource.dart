@@ -20,8 +20,8 @@ import 'package:shelf/shelf.dart';
 /// configured for a specific aggregate type and can be registered with an HTTP server.
 ///
 /// [T] is the aggregate type, [I] its identity, and [TClaims] the claims type.
-/// Authentication and access policy are separate. Explicit public operation overrides
-/// remain anonymous even when a verifier protects other operations.
+/// Authentication and access policy are separate. Public operations allow
+/// anonymous callers. A configured verifier still checks supplied credentials.
 class CrudResource<T extends AggregateRoot<I>, I extends Identity, TClaims> {
   /// Creates a CrudResource with the specified configuration
   ///

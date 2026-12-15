@@ -8,7 +8,7 @@ Publish typed aggregate events and watch them over HTTP polling. Use the same
 
 Follow the [example instructions](example/README.md) and run
 [http_polling.dart](example/http_polling.dart). It starts a local server, opens a
-watch, publishes one event, checks delivery, and closes the resources. The
+watch, checks delivery and recovers two changes made while offline. The
 sample has a local test credential and policy. Supply your own credential
 verifier and access policy when deploying.
 
@@ -17,23 +17,27 @@ publication, checkpoints, recovery and server composition.
 
 ## Generate event serializers and registrations
 
-Add direct dependencies on core, serialization, JSON, this package, and
-`build_runner` as a dev dependency. Use the
-[Git installation guide](../../docs/GIT_INSTALLATION.md) and the
-[clean consumer generation test](test/clean_consumer_generation_test.dart)
-for a complete manifest and event library.
+Run the [generated registration example](example/README.md#generate-json-and-an-event-registry)
+to see an [event library](example/lib/issue_opened.dart) and a
+[producer and consumer](example/generated_registry.dart) with independent
+registries. For your own application, follow the
+[Git installation guide](../../docs/GIT_INSTALLATION.md) and declare
+`dddart`, `dddart_serialization`, `dddart_json` and `dddart_events_distributed`
+as direct dependencies. Add `build_runner` as a dev dependency.
 
 1. Define a concrete `@Serializable()` event extending `DomainEvent<A, E>`.
    Expose the base constructor parameters `aggregateId`, `eventId`,
    `occurredAt`, and `context` by name so the serializer can reconstruct it.
-2. Import the public libraries for core, serialization, JSON, and distributed
-   events into the owning library. Declare its `.g.dart` part.
+2. Import `dart:convert` and the public libraries for core, serialization,
+   JSON and distributed events into the owning library. Declare its
+   `.g.dart` part. Generated serializers call `jsonEncode` and `jsonDecode`
+   using those imports.
 3. Use `@DistributedEvent('issue.opened.v1')` to give the event a stable wire
    key. Without the annotation, the Dart class name is its key.
 4. Run `dart run build_runner build --delete-conflicting-outputs` in the
    owning package. The JSON and registry builders share the generated part.
-5. Call `createGeneratedEventRegistry(identityCodecs: identities)`. Use the
-   same identity registry on the sending and receiving sides. Register custom
+5. Call `createGeneratedEventRegistry(identityCodecs: identities)`. Each
+   participant needs the same identity keys and encodings. Register custom
    [identity codecs](../../docs/SERIALIZATION.md#defaults-and-composition)
    when either the aggregate or the event uses a non-UUID identity.
 
@@ -43,6 +47,7 @@ handwritten serializer, or set typed encode/decode callbacks with
 
 ## Store custom event records
 
+Create remote occurrences in [UTC](../../docs/DISTRIBUTED_EVENTS.md#prepare-the-event-contract).
 Event history preserves the source occurrence timestamps when accepting an
 `EventEnvelope`. It records the first insertion time separately in
 `RecordedEvent.ingestedAt`; a retry neither changes those timestamps nor creates

@@ -82,7 +82,7 @@ Future<void> main() async {
   final loaded = await reservations.getById(reservation.id);
   print('${loaded.guestName}: ${loaded.seats.value} seats, '
       'confirmed: ${loaded.confirmed}');
-  print(loaded.getUncommittedEvents().single.runtimeType);
+  print(reservation.getUncommittedEvents().single.runtimeType);
 }
 ```
 <!-- /dddart-source -->
@@ -99,15 +99,23 @@ The aggregate keeps its identity while its state changes. `confirm()`
 expresses a business action, updates the model, and records
 `ReservationConfirmed`. It does not start IO or publish to a transport.
 
-Keep related rules and child entities behind the aggregate root. Reference
-other aggregates by ID when they have their own lifecycles.
+Which changes must succeed together? Keep those rules and their child
+entities behind one aggregate root. Reference other aggregates by ID when
+they have their own lifecycles.
+
+Look for pending events on the original reservation. The in-memory CRUD
+repository returns that very instance. Loading a new object from a database
+restores the saved state. Pending events belong to the instance that raised
+them and need an explicit publication strategy.
 
 ## Test the rule before adding infrastructure
 
 Construct a reservation and call `confirm()` twice. The first call records
-the event; the second rejects the action. That test needs neither a serializer
-nor a database. See [shared contracts](contracts.md) for the next
-step: loading and saving the model through an application service.
+the event and the second rejects the action. Run the
+[rule tests and storage walkthrough](../quickstarts/reservation/README.md)
+to check zero seats, one event and confirmation after loading from SQLite.
+The [contracts guide](contracts.md) isolates the role of an application
+service in a smaller program.
 
 ## When an ID already exists
 

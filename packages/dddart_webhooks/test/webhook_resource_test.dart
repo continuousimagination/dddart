@@ -163,7 +163,7 @@ void main() {
         expect(responseBody, isNot(contains('internal verification sentinel')));
       });
 
-      test('should log verifier exceptions and return a sanitized 500',
+      test('logs only a request ID and failing step for verifier exceptions',
           () async {
         const payloadSentinel = 'payload-fragment-sentinel';
         const signatureSentinel = 'signature-material-sentinel';
@@ -209,15 +209,36 @@ void main() {
         final verifierLogs = logRecords.where(
           (record) =>
               record.loggerName == 'WebhookResource' &&
-              record.message == 'Webhook verifier threw exception',
+              record.level == Level.SEVERE,
         );
         expect(verifierLogs, hasLength(1));
         expect(
-          verifierLogs.single.error.toString(),
-          contains('verifier-exception-sentinel'),
+          verifierLogs.single.message,
+          matches(RegExp(r'^Webhook request \d+ failed in the verifier$')),
         );
-        expect(verifierLogs.single.stackTrace, isNotNull);
-        expect(verifierLogs.single.stackTrace.toString(), isNotEmpty);
+        expect(verifierLogs.single.error, isNull);
+        expect(verifierLogs.single.stackTrace, isNull);
+      });
+
+      test('returns a generic 400 before verification for invalid UTF-8',
+          () async {
+        final webhook = WebhookResource<String, TestVerificationResult>(
+          path: '/webhooks/test',
+          verifier: ThrowingWebhookVerifier(),
+          handler: (_, __) async => Response.ok('Success'),
+        );
+        final response = await webhook.handleRequest(
+          Request(
+            'POST',
+            Uri.parse('http://localhost/webhooks/test'),
+            body: [...utf8.encode('private-sentinel'), 0xff],
+          ),
+        );
+        expect(response.statusCode, 400);
+        expect(jsonDecode(await response.readAsString()), {
+          'error': 'Deserialization failed',
+          'message': 'Invalid webhook payload',
+        });
       });
 
       test('should return 400 when deserialization fails', () async {

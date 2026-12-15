@@ -1,7 +1,7 @@
 /// dddart_events_distributed: supported DDDart application and extension APIs.
 ///
 /// Complete setup and runnable examples:
-/// https://github.com/continuousimagination/dddart/blob/main/docs/QUICKSTARTS.md
+/// https://github.com/continuousimagination/dddart/blob/main/packages/dddart_events_distributed/example/README.md
 ///
 /// Supported imports and extension contracts:
 /// https://github.com/continuousimagination/dddart/blob/main/docs/PUBLIC_API.md

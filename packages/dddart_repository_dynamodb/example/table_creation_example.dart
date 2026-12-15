@@ -12,12 +12,10 @@ import 'lib/domain/user.dart';
 /// - Creating tables programmatically
 /// - Getting AWS CLI commands for table creation
 /// - Getting CloudFormation templates
-/// - Getting CreateTableInput definitions
 /// - Best practices for table management
 ///
 /// Prerequisites:
 /// - DynamoDB Local running on localhost:8000
-/// - Or AWS credentials configured for production
 Future<void> main() async {
   print('=== Table Creation Example ===\n');
 
@@ -66,6 +64,10 @@ Future<void> main() async {
     // Step 6: List all tables
     print('6. Listing all tables...');
     final listResponse = await connection.client.listTables();
+    final names = listResponse.tableNames?.toSet() ?? {};
+    if (!names.containsAll([userRepo.tableName, productRepo.tableName])) {
+      throw StateError('Expected the users and products tables');
+    }
     print('   Available tables:');
     for (final tableName in listResponse.tableNames ?? []) {
       print('     - $tableName');
@@ -77,7 +79,7 @@ Future<void> main() async {
     print('   • Use createTable() for local development');
     print('   • Use CloudFormation templates for production');
     print('   • Use AWS CLI commands for manual setup');
-    print('   • Always use PAY_PER_REQUEST billing mode initially');
+    print('   • This example uses PAY_PER_REQUEST billing mode');
     print('   • Create tables before running application');
     print('   • Use table name conventions (snake_case)');
     print('   • Consider using separate tables per environment\n');

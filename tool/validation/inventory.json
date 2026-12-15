@@ -355,7 +355,12 @@
         {
           "path": "cli_tool_example.dart",
           "classification": "runnable",
-          "action": "compile"
+          "action": "run"
+        },
+        {
+          "path": "credential_store_example.dart",
+          "classification": "runnable",
+          "action": "run"
         }
       ],
       "sourceOverrides": [],
@@ -363,7 +368,7 @@
         "kind": "none",
         "localAction": "not-required",
         "ciAction": "not-required",
-        "reason": "The cross-package authenticated server fixture is not provisioned by example validation."
+        "reason": "The CLI prints usage with no arguments. The credential demo runs in memory."
       }
     },
     {
@@ -376,7 +381,8 @@
         "dddart",
         "dddart_serialization",
         "dddart_json",
-        "dddart_rest"
+        "dddart_rest",
+        "dddart_rest_client"
       ],
       "resolution": "standalone",
       "generation": {
@@ -445,6 +451,7 @@
         "dddart_serialization",
         "dddart_json",
         "dddart_rest_client",
+        "dddart_rest",
         "dddart_repository_rest"
       ],
       "resolution": "workspace",
@@ -461,22 +468,22 @@
         {
           "path": "authentication_example.dart",
           "classification": "runnable",
-          "action": "compile"
+          "action": "run"
         },
         {
           "path": "basic_crud_example.dart",
           "classification": "runnable",
-          "action": "compile"
+          "action": "run"
         },
         {
           "path": "custom_repository_example.dart",
           "classification": "runnable",
-          "action": "compile"
+          "action": "run"
         },
         {
           "path": "error_handling_example.dart",
           "classification": "runnable",
-          "action": "compile"
+          "action": "run"
         }
       ],
       "sourceOverrides": [],
@@ -484,7 +491,7 @@
         "kind": "none",
         "localAction": "not-required",
         "ciAction": "not-required",
-        "reason": "The cross-package REST server fixture is documented but not provisioned by this compile gate."
+        "reason": "Each repository program starts and closes its own loopback server."
       }
     },
     {
@@ -816,9 +823,9 @@
       "resolution": "workspace",
       "generation": {
         "action": "required",
-        "builders": ["dddart_json:json_serializable"],
-        "disabledBuilders": ["dddart_events_distributed:event_registry"],
-        "outputs": ["lib/custom_stored_event.g.dart"]
+        "builders": ["dddart_json:json_serializable", "dddart_events_distributed:event_registry"],
+        "disabledBuilders": [],
+        "outputs": ["lib/custom_stored_event.g.dart", "lib/issue_opened.g.dart"]
       },
       "entrypoints": [
         {
@@ -828,6 +835,11 @@
         },
         {
           "path": "http_polling.dart",
+          "classification": "runnable",
+          "action": "run"
+        },
+        {
+          "path": "generated_registry.dart",
           "classification": "runnable",
           "action": "run"
         }

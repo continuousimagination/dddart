@@ -11,9 +11,9 @@ import 'package:dddart_rest_client/src/oauth_callback_strategy.dart';
 /// 3. Prompts the user to paste the code or full callback URL
 /// 4. Extracts the code and state from the input
 ///
-/// Best for: Web applications, environments without browser access,
-///           cross-platform scenarios
-/// Requires: User interaction via stdin/stdout
+/// Intended for native terminals. Pass `onOutput` to show the prompts.
+/// Input defaults to `stdin.readLineSync`. A browser or mobile application
+/// should supply an appropriate redirect strategy.
 class ManualCallbackStrategy implements OAuthCallbackStrategy {
   /// Creates a manual callback strategy
   ///

@@ -4,9 +4,15 @@ import 'package:dddart_repository_mysql_example/domain/order_with_custom_repo.da
 /// Custom repository interface for Order with domain-specific query methods.
 abstract class OrderRepository
     implements Repository<OrderWithCustomRepo, UuidValue> {
-  /// Finds all orders for a specific customer.
-  Future<List<OrderWithCustomRepo>> findByCustomerName(String customerName);
+  /// Finds the newest orders for a customer, up to [limit].
+  Future<List<OrderWithCustomRepo>> findByCustomerName(
+    String customerName, {
+    int limit = 20,
+  });
 
-  /// Finds orders with a total amount greater than the specified value.
-  Future<List<OrderWithCustomRepo>> findByMinimumAmount(double minAmount);
+  /// Finds the newest orders totaling at least [minAmount] in this USD shop.
+  Future<List<OrderWithCustomRepo>> findByMinimumAmount(
+    double minAmount, {
+    int limit = 20,
+  });
 }

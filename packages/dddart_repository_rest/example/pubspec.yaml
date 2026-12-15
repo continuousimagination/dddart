@@ -13,11 +13,16 @@ dependencies:
     resolution: workspace
   dddart_repository_rest:
     resolution: workspace
+  dddart_rest:
+    resolution: workspace
   dddart_rest_client:
     resolution: workspace
   dddart_serialization:
     resolution: workspace
+  http: ^1.2.0
+  shelf: ^1.4.0
 
 dev_dependencies:
   build_runner: ^2.4.0
   lints: ^3.0.0
+  test: ^1.24.0

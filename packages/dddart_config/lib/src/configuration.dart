@@ -210,6 +210,9 @@ class Configuration extends ConfigProvider {
     if (failures.isNotEmpty) throw ValidationException(failures);
   }
 
+  /// Reloads providers in precedence order. A failure leaves earlier providers
+  /// updated. To keep a last-known-good configuration, validate a separate
+  /// settings snapshot before replacing the one used by the application.
   @override
   Future<void> reload() async {
     for (var i = 0; i < _providers.length; i++) {

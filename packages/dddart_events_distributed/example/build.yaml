@@ -2,8 +2,11 @@ targets:
   $default:
     builders:
       dddart_events_distributed:event_registry:
-        enabled: false
+        enabled: true
+        generate_for:
+          - lib/issue_opened.dart
       dddart_json:json_serializable:
         enabled: true
         generate_for:
           - lib/custom_stored_event.dart
+          - lib/issue_opened.dart

@@ -26,6 +26,11 @@ void main() {
 
   // Deserialize from JSON
   final deserializedOrder = serializer.deserialize(jsonString);
+  if (deserializedOrder.id != order.id ||
+      deserializedOrder.orderNumber != order.orderNumber ||
+      deserializedOrder.status != order.status) {
+    throw StateError('Order number, identity or enum changed');
+  }
   print('Deserialized order:');
   print('  Order Number: ${deserializedOrder.orderNumber}');
   print('  Status: ${deserializedOrder.status}');

@@ -31,8 +31,9 @@ The underlying driver owns connection pooling.
 
 Custom interfaces define domain reads; generated bases leave those methods to
 the application. The [custom example](example/custom_interface_example.dart)
-contains the complete interface/model/part layout. Define query bounds and
-ordering explicitly. A basic in-memory repository does not implement arbitrary
+uses a [handwritten implementation](example/lib/domain/user_with_custom_repo_impl.dart)
+to sort matches by email and then ID, limit the page size, and decode each
+document with `fromDocument`. A basic in-memory repository does not implement arbitrary
 custom methods merely because it implements CRUD.
 
 ## Conditions and errors

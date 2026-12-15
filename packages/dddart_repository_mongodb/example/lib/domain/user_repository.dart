@@ -13,6 +13,9 @@ abstract interface class UserRepository
   /// Returns null if no user with the given email exists.
   Future<UserWithCustomRepo?> findByEmail(String email);
 
-  /// Finds all users with the given last name.
-  Future<List<UserWithCustomRepo>> findByLastName(String lastName);
+  /// Finds up to [limit] users with the given last name, ordered by email.
+  Future<List<UserWithCustomRepo>> findByLastName(
+    String lastName, {
+    int limit = 20,
+  });
 }

@@ -68,6 +68,29 @@ repository_files "$ROOT" > "$WORK/files"
 tar -xf "$WORK/source.tar" -C "$WORK/baseline"
 
 fresh
+app="$WORK/new app"
+gate create reservation --output="$app"
+cmp "$app/pubspec.yaml" "$CASE/docs/quickstarts/reservation/pubspec.yaml.txt"
+gate snippets | jq -jr '.["docs/quickstarts/reservation/lib/record.dart"].text' | cmp - "$app/lib/record.dart"
+[[ -s "$app/test/reservation_test.dart" && ! -e "$app/lib/record.g.dart" ]] || fail 'Wrong source files'
+printf 'user edit\n' > "$app/bin/main.dart"
+expect_failure 'Choose a new directory' gate create reservation --output="$app"
+grep -Fxq 'user edit' "$app/bin/main.dart"
+expect_failure 'Unknown quickstart' gate create missing --output="$WORK/missing"
+[[ ! -e "$WORK/missing" ]] || fail 'Unknown quickstart created a directory'
+pass 'create copies the guide and manifest and never replaces an existing app'
+
+replace docs/quickstarts/reservation/README.md $'\ndart test\n' $'\n'
+check_failure 'test sources require' 'a walkthrough with tests must run them'
+
+bash "$SCRIPT_DIR/dependencies.sh" dddart_events_appsync dddart_webhooks_slack > "$WORK/dependencies"
+grep -Fxq '  dddart_events_distributed:' "$WORK/dependencies"
+grep -Fxq '  dddart_webhooks:' "$WORK/dependencies"
+[[ $(grep -c '^  dddart:$' "$WORK/dependencies") == 1 ]] || fail 'Duplicate shared sibling'
+expect_failure 'Unknown DDDart package' bash "$SCRIPT_DIR/dependencies.sh" missing
+pass 'Git dependency blocks include shared transitive dependencies once'
+
+fresh
 printf '\n```dart\nvoid unclassified() {}\n```\n' >> "$CASE/README.md"
 check_failure 'unchecked Dart snippet' 'new root snippet needs a checked source'
 fresh
@@ -91,6 +114,7 @@ cat "$CASE/docs/quickstarts/json/pubspec.yaml.txt" >> "$CASE/README.md"
 printf '\n```\n' >> "$CASE/README.md"
 check_failure 'link the example pubspec' 'dependency constraints cannot be copied into a guide'
 fresh
+replace docs/quickstarts/json/README.md '[manifest](pubspec.yaml.txt)' 'manifest'
 replace docs/quickstarts/json/README.md '[example pubspec](pubspec.yaml.txt)' 'example pubspec'
 check_failure 'quickstart must link its example pubspec' 'quickstarts must retain their installation manifest link'
 fresh

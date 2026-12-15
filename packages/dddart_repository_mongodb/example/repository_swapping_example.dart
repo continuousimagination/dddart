@@ -161,7 +161,7 @@ Future<void> _demonstrateBusinessLogicWithSwappableRepo() async {
 /// - InMemoryRepository for fast unit tests
 /// - UserWithCustomRepoMongoRepository for production
 /// - MockRepository for integration tests
-/// - Future: RestRepository, PostgresRepository, etc.
+/// - An HTTP repository backed by a compatible service
 Future<void> _runBusinessLogic(
   Repository<UserWithCustomRepo, UuidValue> userRepo,
 ) async {
@@ -182,12 +182,20 @@ Future<void> _runBusinessLogic(
 
   // Update user
   final updated = UserWithCustomRepo(
-    id: user.id,
+    id: retrieved.id,
+    createdAt: retrieved.createdAt,
+    updatedAt: retrieved.updatedAt,
     firstName: 'Updated',
     lastName: 'User',
     email: 'updated@example.com',
   );
   await userRepo.save(updated);
+  final saved = await userRepo.getById(user.id);
+  if (saved.createdAt != retrieved.createdAt ||
+      saved.updatedAt != updated.updatedAt ||
+      saved.email != updated.email) {
+    throw StateError('The updated user or timestamps did not round-trip');
+  }
   print('     ✓ Updated user');
 
   // Delete user
@@ -217,25 +225,4 @@ Key Benefits of Repository Swapping:
    - Develop business logic with in-memory repo
    - Test with real database when needed
    - Deploy with production database
-
-Example Test:
-```dart
-void main() {
-  test('user creation workflow', () async {
-    // Fast test with in-memory repository
-    final repo = InMemoryRepository<UserWithCustomRepo, UuidValue>();
-    
-    final user = UserWithCustomRepo(
-      firstName: 'Test',
-      lastName: 'User',
-      email: 'test@example.com',
-    );
-    
-    await repo.save(user);
-    final retrieved = await repo.getById(user.id);
-    
-    expect(retrieved.fullName, equals('Test User'));
-  });
-}
-```
 */

@@ -3,43 +3,7 @@ import 'package:dddart_rest/dddart_rest.dart';
 import '../models/user.dart';
 import '../repositories/user_repository.dart';
 
-/// Query handler for filtering users by first name
-///
-/// CUSTOM QUERY HANDLER PATTERN:
-/// Query handlers allow you to implement custom filtering logic for collection
-/// endpoints. They are registered with the CrudResource and invoked when a
-/// matching query parameter is present in the request.
-///
-/// HOW QUERY HANDLERS WORK:
-///
-/// 1. REGISTRATION:
-///    In main.dart, this handler is registered as:
-///    queryHandlers: { 'firstName': firstNameQueryHandler }
-///
-/// 2. INVOCATION:
-///    When a request comes in like: GET /users?firstName=John
-///    The CrudResource detects the 'firstName' parameter and invokes this handler
-///
-/// 3. PARAMETERS:
-///    - repository: The repository instance to query (`UserRepository`)
-///    - queryParams: All query parameters from the request (e.g., {'firstName': 'John'})
-///    - skip: Pagination offset (from ?skip=N or default)
-///    - take: Pagination limit (from ?take=M or default)
-///    - authorization: typed caller and authorized scope
-///
-/// 4. RETURN VALUE:
-///    Returns QueryResult<User> containing:
-///    - items: The filtered and paginated list of users
-///    - totalCount: Total number of matching users (before pagination)
-///
-/// 5. RESPONSE:
-///    The CrudResource serializes the items to JSON array and includes
-///    X-Total-Count header with the totalCount value
-///
-/// IMPLEMENTATION NOTES:
-/// - This example uses case-insensitive matching for better UX
-/// - The repository owns selection and pagination
-/// - Empty/null parameter returns empty result (could also return 400 error)
+/// An unfiltered page goes directly to the repository's list method.
 Future<QueryResult<User>> userCollectionHandler(
   Repository<User, UuidValue> repository,
   Map<String, String> queryParams,
@@ -54,6 +18,8 @@ Future<QueryResult<User>> userCollectionHandler(
   return QueryResult(page.items, totalCount: page.totalCount);
 }
 
+/// A single firstName filter selects this handler. CrudResource passes skip
+/// and take separately, then sends totalCount in the X-Total-Count header.
 Future<QueryResult<User>> firstNameQueryHandler(
   Repository<User, UuidValue> repository,
   Map<String, String> queryParams,
@@ -65,7 +31,6 @@ Future<QueryResult<User>> firstNameQueryHandler(
   final firstName = queryParams['firstName'];
 
   // Validate the parameter - return empty result if missing or empty
-  // Alternative: throw an exception to return 400 Bad Request
   if (firstName == null || firstName.isEmpty) {
     return QueryResult<User>([], totalCount: 0);
   }
@@ -85,35 +50,8 @@ Future<QueryResult<User>> firstNameQueryHandler(
   );
 }
 
-/// Query handler for filtering users by email
-///
-/// EMAIL QUERY HANDLER:
-/// This demonstrates a query handler for a unique field. Even though email
-/// should be unique (at most one match), we still follow the same pattern:
-/// - Return a list (not a single item)
-/// - Apply pagination (even though it's usually unnecessary)
-/// - Include totalCount (will be 0 or 1)
-///
-/// WHY RETURN A LIST FOR UNIQUE FIELDS?
-/// - Consistency: All collection endpoints return arrays
-/// - Flexibility: Email uniqueness is a business rule that might change
-/// - REST convention: GET /users?email=x returns array, GET /users/:id returns object
-/// - Client simplicity: Clients can use the same parsing logic for all queries
-///
-/// USAGE EXAMPLE:
-/// GET /users?email=john.doe@example.com
-/// Response: [{ "id": "...", "firstName": "John", ... }]
-/// X-Total-Count: 1
-///
-/// If no match:
-/// Response: []
-/// X-Total-Count: 0
-///
-/// PRODUCTION CONSIDERATIONS:
-/// - Add email format validation
-/// - Consider case-sensitivity (emails are case-insensitive per RFC)
-/// - For databases, use indexed queries for performance
-/// - Consider rate limiting to prevent email enumeration attacks
+/// Even a unique lookup returns a page. An email filter can match at most
+/// one user because the repository checks uniqueness during save.
 Future<QueryResult<User>> emailQueryHandler(
   Repository<User, UuidValue> repository,
   Map<String, String> queryParams,

@@ -30,9 +30,9 @@ have separate responsibilities:
 
 | Handler | Purpose |
 | --- | --- |
-| `authorize` | Verify a custom token and authorize connect, subscribe, or publish using the verified principal |
+| `authorize` | Verify a custom token, check subscription access and validate the requested publish channel. Per-event publish authorization runs in `onPublish`. |
 | `onSubscribe` | Validate an exact current channel and current access on a native subscription invocation |
-| `onPublish` | Validate a native publish invocation, process accepted envelopes durably, and return per-item results |
+| `onPublish` | Check each event against the publish policy, process accepted envelopes durably and return per-item results |
 
 Use the shared verifier for custom JWTs or the verified provider claims on
 native Cognito/OIDC invocations. Do not accept provider claims or handler

@@ -5,6 +5,10 @@ Slack request-signature verification and typed slash-command payloads for
 
 ## Complete setup
 
+Try the [signed request tests](example/README.md) with a synthetic signing key.
+They exercise the slash command and interactive callbacks without a Slack
+account, public URL or listening server.
+
 Follow the [Slack quickstart](../../docs/quickstarts/slack_server/README.md)
 to verify a slash command and return a response. It shows where to set
 `SLACK_SIGNING_SECRET` and which HTTPS callback path to register with Slack.
@@ -26,8 +30,8 @@ Register `WebhookResource.handleRequest` with Shelf or `HttpServer.addRoute`.
 Signature verification uses the original body before deserialization. Required
 slash-command fields are validated by the payload factory. Interactive payloads
 need the form's embedded JSON decoded by the application, as shown in the sample.
-URL challenges and delayed response delivery are application handlers, not
-features automatically supplied by the verifier.
+The examples acknowledge requests immediately. Your application must implement
+any URL challenges or delayed responses it needs.
 
 ## Lifecycle and errors
 

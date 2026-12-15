@@ -5,6 +5,10 @@ checks the settings before a service would start.
 
 ## Set up the application
 
+Before creating files, run `dart --version` and `git --version`. Check the
+SDK range in the [manifest](pubspec.yaml.txt). Pub needs network access to
+fetch the pinned Git sources and hosted dependencies.
+
 Create an empty directory outside the repository with a `bin` subdirectory.
 
 Copy the [example pubspec](pubspec.yaml.txt) into the application as `pubspec.yaml`.
@@ -91,8 +95,14 @@ without the environment override to see the YAML default.
 
 Use `ConfigRequirement` to check types and allowed values before constructing
 services. The [validation example](../../../packages/dddart_config/example/validation_example.dart)
-checks settings without logging their values. After a reload, apply changed
-settings to running services explicitly.
+checks settings without logging their values. Try
+`BOOKING_SERVER_PORT=70000 dart run bin/configuration.dart`. Validation fails
+with `server.port validation failed` before the program prints any settings.
+
+For a running service, keep a separate snapshot of the last valid settings.
+Providers reload in order, and a failed reload can leave earlier providers
+updated. The [reload example](../../../packages/dddart_config/example/reload_example.dart)
+shows how to validate a new snapshot before applying it.
 
 <a id="supply-a-custom-provider"></a>
 

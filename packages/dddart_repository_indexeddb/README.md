@@ -4,6 +4,25 @@ Persist detached aggregate snapshots in native browser IndexedDB. The adapter
 implements `Repository<T, I>` and the optional `ConditionalRepository<T, I>`
 contract for atomic writes across records in one database.
 
+## Save and reopen a note in Chrome
+
+Install Dart and Chrome, then run the
+[save and reopen example](test/save_and_reopen_browser_test.dart) from the
+root of a DDDart checkout. The test runner launches Chrome for you.
+
+```sh
+cd packages/dddart_repository_indexeddb
+dart pub get
+dart test -p chrome test/save_and_reopen_browser_test.dart
+```
+
+Look for `All tests passed!` after the browser reopens the note. The example
+uses the native IndexedDB factory and JSON callbacks to restore a separate
+object with the same ID, text and timestamps. Both connections close and the
+test deletes its uniquely named database, even if a check fails. In your
+application, choose a stable database name so later visits can find the data.
+If the test runner cannot find Chrome, set `CHROME_EXECUTABLE` to its path.
+
 ## Set up a repository
 
 1. Follow the [IndexedDB installation instructions](../../docs/GIT_INSTALLATION.md#core-and-indexeddb).
@@ -19,8 +38,7 @@ contract for atomic writes across records in one database.
 4. Await saves and deletes. They finish when the transaction commits. Loading
    a missing ID raises a typed `RepositoryException` with type `notFound`.
 
-The [browser CRUD example in the tests](test/browser_repository_test.dart)
-shows setup, save, read, and reopen. See the [typed identity contract](test/typed_identity_contract.dart)
+See the [typed identity contract](test/typed_identity_contract.dart)
 for a complete custom codec and a conditional write. Browser storage is scoped
 to an origin and is subject to quota and eviction.
 
@@ -45,8 +63,8 @@ write for records that need it.
 
 Conditional puts refresh updatedAt on the detached snapshot and its enumerated
 owned entities written to storage after the conditions pass. They do not mutate
-the request or its digest, and
-replaying a saved receipt does not write or refresh a timestamp again. Reload
+the request or its digest. Replaying a saved receipt leaves the timestamp
+unchanged. Reload
 the aggregate after a confirmed commit to obtain its stored updatedAt. The
 timestamp is not the revision token used for conflict detection. The
 `persistedEntities` callback receives that detached decoded snapshot, never the
@@ -60,12 +78,23 @@ different encoded data or conditions is a constraint error.
 Keep the detached request, its operation ID, and its payload digest until the
 result is known. After a timeout or uncertain commit, use `resolveOperation`.
 A missing receipt leaves the outcome uncertain. Retry only with the identical
-ID, conditions, and encoded payload; re-encoding a modified aggregate changes
-the digest. Receipts are retained until the database is removed or explicitly
-compacted by the application. The
-[conditional contract tests](test/conditional_browser_test.dart) demonstrate
-replay and rejection, and the [adapter source](lib/src/indexeddb_repository.dart)
-defines storage and transaction limits.
+ID, conditions, and encoded payload. Re-encoding a modified aggregate changes
+the digest. The [conditional tests](test/conditional_browser_test.dart)
+demonstrate replay and rejection.
+
+The [adapter](lib/src/indexeddb_repository.dart) enforces these limits.
+
+| What the application supplies | Limit |
+| --- | --- |
+| Mutations in one commit | 1–32, each for a different aggregate ID |
+| Unique values claimed by one aggregate | Up to 16 |
+| Encoded payload of one conditional put | 1 MiB of UTF-8, including after timestamp refresh |
+| Stored receipts | `maxReceipts` defaults to 100,000 |
+
+Both committed and rejected decisions use receipt capacity. At the limit,
+new operations fail with `RepositoryExceptionType.constraint`. Existing receipts
+remain available for replay. Plan capacity and retention with your application.
+The adapter never prunes receipts automatically.
 
 ## Cancellation and close
 

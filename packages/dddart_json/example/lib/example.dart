@@ -64,8 +64,14 @@ class SerializationExample {
     final restoredCustomer = customerSerializer.fromJson(customerJson);
 
     // Verify round-trip integrity
-    assert(restoredAddress == address, 'Address round-trip failed');
-    assert(restoredCustomer == customer, 'Customer round-trip failed');
+    if (restoredAddress != address) {
+      throw StateError('Address round-trip failed');
+    }
+    _checkCustomer(customer, restoredCustomer);
+    final edited = customer.withShippingAddress(address);
+    if (edited.updatedAt != customer.updatedAt) {
+      throw StateError('An edit must preserve the last write time');
+    }
 
     print('\n✅ Round-trip serialization successful!\n');
   }
@@ -107,31 +113,24 @@ class SerializationExample {
     print('\nKebab-case JSON:');
     print(JsonEncoder.withIndent('  ').convert(kebabJson));
 
-    // Verify all can be deserialized back
-    final fromCamel = serializer.fromJson(camelJson);
-    print('✅ CamelCase deserialization successful');
+    _checkCustomer(customer, serializer.fromJson(camelJson));
+    _checkCustomer(customer, serializer.fromJson(snakeJson, snakeConfig));
+    _checkCustomer(customer, serializer.fromJson(kebabJson, kebabConfig));
+    print('All three naming strategies restored the customer.');
+  }
 
-    Customer? fromSnake;
-    try {
-      fromSnake = serializer.fromJson(snakeJson, snakeConfig);
-      print('✅ Snake_case deserialization successful');
-    } catch (e) {
-      print('❌ Snake_case deserialization failed: $e');
-      print('Snake JSON keys: ${snakeJson.keys}');
-      if (snakeJson['default_shipping_address'] != null) {
-        print(
-            'Address keys: ${(snakeJson['default_shipping_address'] as Map).keys}');
-      }
-      rethrow;
+  // Entity equality checks identity. Verify the values separately.
+  void _checkCustomer(Customer original, Customer copy) {
+    if (copy.id != original.id ||
+        copy.firstName != original.firstName ||
+        copy.lastName != original.lastName ||
+        copy.email != original.email ||
+        copy.defaultShippingAddress != original.defaultShippingAddress ||
+        copy.defaultBillingAddress != original.defaultBillingAddress ||
+        !copy.createdAt.isAtSameMomentAs(original.createdAt) ||
+        !copy.updatedAt.isAtSameMomentAs(original.updatedAt)) {
+      throw StateError('Customer fields did not round trip');
     }
-
-    final fromKebab = serializer.fromJson(kebabJson, kebabConfig);
-
-    assert(fromCamel == customer, 'CamelCase deserialization failed');
-    assert(fromSnake == customer, 'Snake_case deserialization failed');
-    assert(fromKebab == customer, 'Kebab-case deserialization failed');
-
-    print('\n✅ All naming strategies work correctly!\n');
   }
 
   /// Demonstrate constructor configuration with method overrides
@@ -162,24 +161,12 @@ class SerializationExample {
     print('\nMethod override (camelCase):');
     print(JsonEncoder.withIndent('  ').convert(overrideJson));
 
-    // Perfect for dependency injection scenarios
-    print('\n🔧 DI Container Simulation:');
-
-    // API serializer (always snake_case)
-    final apiSerializer = AddressJsonSerializer(
-        SerializationConfig(fieldRename: FieldRename.snake));
-
-    // Database serializer (always camelCase)
-    final dbSerializer = AddressJsonSerializer(
-        SerializationConfig(fieldRename: FieldRename.none));
-
-    final apiJson = apiSerializer.toJson(address);
-    final dbJson = dbSerializer.toJson(address);
-
-    print('API JSON (snake_case): ${apiJson.keys.first}');
-    print('DB JSON (camelCase): ${dbJson.keys.first}');
-
-    print('\n✅ Constructor configuration works perfectly!\n');
+    if (defaultJson['zip_code'] != address.zipCode ||
+        overrideJson['zipCode'] != address.zipCode) {
+      throw StateError('Expected the per-call config to override the default');
+    }
+    print('API JSON (snake_case): zip_code = ${defaultJson['zip_code']}');
+    print('DB JSON (camelCase): zipCode = ${overrideJson['zipCode']}');
   }
 
   /// Demonstrate complex object graph serialization
@@ -200,11 +187,11 @@ class SerializationExample {
     // Deserialize back
     final restoredOrder = serializer.fromJson(json);
 
-    // Verify complex object integrity
-    assert(restoredOrder == order, 'Order round-trip failed');
-    assert(restoredOrder.items.length == order.items.length,
-        'Items count mismatch');
-    assert(restoredOrder.total == order.total, 'Total calculation mismatch');
+    _checkOrder(order, restoredOrder);
+    if (restoredOrder.total != const Money(cents: 264996, currency: 'USD') ||
+        restoredOrder.total.toString() != '2649.96 USD') {
+      throw StateError('Expected a total of 264996 cents');
+    }
 
     print('\n📊 Order Summary:');
     print('Customer ID: ${restoredOrder.customerId}');
@@ -276,14 +263,12 @@ class SerializationExample {
     for (final errorCase in errorCases) {
       try {
         serializer.fromJson(errorCase['json'] as Map<String, dynamic>);
-        print('❌ Expected error for: ${errorCase['name']}');
+        throw StateError('Unexpectedly accepted ${errorCase['name']}');
       } on DeserializationException catch (e) {
         print('✅ Caught expected error for ${errorCase['name']}:');
         print('   Message: ${e.message}');
         print('   Type: ${e.expectedType}');
         if (e.field != null) print('   Field: ${e.field}');
-      } catch (e) {
-        print('⚠️  Unexpected error type for ${errorCase['name']}: $e');
       }
     }
 
@@ -326,10 +311,30 @@ class SerializationExample {
 
     // Verify integrity
     for (int i = 0; i < orders.length; i++) {
-      assert(restoredOrders[i] == orders[i], 'Order $i integrity check failed');
+      _checkOrder(orders[i], restoredOrders[i]);
     }
 
     print('\n✅ Performance test completed with full integrity!\n');
+  }
+
+  void _checkOrder(Order original, Order copy) {
+    if (copy.id != original.id ||
+        copy.customerId != original.customerId ||
+        copy.status != original.status ||
+        copy.notes != original.notes ||
+        copy.shippingAddress != original.shippingAddress ||
+        copy.billingAddress != original.billingAddress ||
+        !copy.createdAt.isAtSameMomentAs(original.createdAt) ||
+        !copy.updatedAt.isAtSameMomentAs(original.updatedAt) ||
+        copy.items.length != original.items.length ||
+        copy.total != original.total) {
+      throw StateError('Order fields did not round trip');
+    }
+    for (var i = 0; i < original.items.length; i++) {
+      if (copy.items[i] != original.items[i]) {
+        throw StateError('Line $i changed');
+      }
+    }
   }
 
   /// Create a sample order for testing
@@ -345,7 +350,7 @@ class SerializationExample {
           description: '16-inch MacBook Pro with M3 chip',
         ),
         quantity: 1,
-        unitPrice: Money(amount: 2499.99, currency: 'USD'),
+        unitPrice: Money(cents: 249999, currency: 'USD'),
       ),
       OrderItem(
         product: ProductInfo(
@@ -355,7 +360,7 @@ class SerializationExample {
           description: '2-meter USB-C charging cable',
         ),
         quantity: 2,
-        unitPrice: Money(amount: 29.99, currency: 'USD'),
+        unitPrice: Money(cents: 2999, currency: 'USD'),
       ),
       OrderItem(
         product: ProductInfo(
@@ -365,7 +370,7 @@ class SerializationExample {
           description: 'Aluminum adjustable laptop stand',
         ),
         quantity: 1,
-        unitPrice: Money(amount: 89.99, currency: 'USD'),
+        unitPrice: Money(cents: 8999, currency: 'USD'),
       ),
     ];
 

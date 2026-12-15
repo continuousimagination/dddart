@@ -77,6 +77,9 @@ check_sources() {
             $w.name + ": Git dependencies must match the core example pubspec's revision") |
     ([$w.commandsFiles[] as $f | content($base+$f)|split("\n")[]|command_args]) as $commands |
     require(any($commands[]; . == ["dart","pub","get"]); $w.name + ": missing documented command dart pub get") |
+    require((any($w.files[]; .destination|startswith("test/"))|not) or
+      (any($commands[]; . == ["dart","test"]) and ($pubspec|test("(?m)^  test:")));
+      $w.name + ": test sources require a test dependency and dart test") |
     require(($w.generation|not) or ($pubspec|test("(?m)^  build_runner:")); $w.name + ": pubspec must declare build_runner") |
     require(($w.generation|not) or
       any($commands[]; . == ["dart","run","build_runner","build","--delete-conflicting-outputs"]);
@@ -230,9 +233,9 @@ stage_packages() {
   done < <(jq -r '[.[].allowedLocalPackages[]]|unique[]' "$selected")
 }
 
-run_workflow() (
-  local workflow=$1 archive_root=$2 source_mode=$3 name base app label path destination command_line expected entrypoint part refs
-  name=$(jq -r .name "$workflow"); base="$WORK/inputs/$name"
+materialize() {
+  local workflow=$1 name=$2 base=$3 app=$4 path destination
+  safe_relative "$name"
   # Materialize both Markdown-owned and file-backed inputs, including commands and expected output.
   while IFS= read -r path; do
     safe_relative "$path"
@@ -240,13 +243,19 @@ run_workflow() (
     jq -jer --arg key "docs/quickstarts/$name/$path" --slurpfile snippets "$WORK/snippets.json" \
       '$snippets[0][$key].text // .[$key] // error("Missing quickstart input: " + $key)' "$WORK/sources.json" > "$base/$path"
   done < <(jq -r '[.files[].source, .commandsFiles[], .runs[].stdoutFile]|unique[]' "$workflow")
-  app=$(mktemp -d "${TMPDIR:-/tmp}/dddart-consumer.XXXXXX")
-  trap 'rm -rf "$app"' EXIT
-  label="docs/quickstarts/$name ($source_mode)"
   while IFS=$'\t' read -r path destination; do
     safe_relative "$path"; safe_relative "$destination"
     mkdir -p "$app/$(dirname "$destination")"; cp "$base/$path" "$app/$destination"
   done < <(jq -r '.files[]|[.source,.destination]|@tsv' "$workflow")
+}
+
+run_workflow() (
+  local workflow=$1 archive_root=$2 source_mode=$3 name base app label path command_line expected entrypoint part refs
+  name=$(jq -r .name "$workflow"); base="$WORK/inputs/$name"
+  app=$(mktemp -d "${TMPDIR:-/tmp}/dddart-consumer.XXXXXX")
+  trap 'rm -rf "$app"' EXIT
+  label="docs/quickstarts/$name ($source_mode)"
+  materialize "$workflow" "$name" "$base" "$app"
   if [[ "$source_mode" == local ]]; then
     # Remove only the top-level DDDart override block; preserve the exact manifest otherwise.
     jq -jRs 'gsub("(?m)^dependency_overrides:\n(?:[ \\t].*\n|\n)*";"")' "$app/pubspec.yaml" > "$app/pubspec.yaml.tmp"
@@ -289,6 +298,8 @@ run_workflow() (
     [.packages[]|select((.name|startswith("dddart")) and .kind != "root")|.name]|sort == ($workflow[0].allowedLocalPackages|sort)' "$WORK/stdout" >/dev/null ||
     fail "$label: resolved DDDart closure differs"
   if [[ "$source_mode" == git ]]; then
+    jq -e 'all(.packages[] | select((.name | startswith("dddart")) and .kind != "root"); .source == "git")' \
+      "$WORK/stdout" >/dev/null || fail "$label: expected all DDDart packages from Git"
     refs=$(jq -Rc 'scan("resolved-ref: [\"\u0027]?([0-9a-f]{40})")|.[0]' "$app/pubspec.lock" | jq -s 'unique')
     jq -en --argjson refs "$refs" --slurpfile checked "$WORK/checked.json" '$refs == [$checked[0].revision]' >/dev/null || fail "$label: lockfile revision differs"
   fi
@@ -304,10 +315,11 @@ run_workflow() (
 )
 
 main() {
-  local action=${1:-check} name='' service=all source_mode=local arg workflow archive_root variable
+  local action=${1:-check} name='' output='' service=all source_mode=local arg workflow archive_root variable
   [[ $# == 0 ]] || shift
   for arg in "$@"; do
     case "$arg" in
+      --output=*) output=${arg#*=};;
       --service-kind=*) service=${arg#*=};; --source=*) source_mode=${arg#*=};;
       --*) fail "Unknown option: $arg";; *) [[ -z "$name" ]] || fail 'Specify one workflow'; name=$arg;;
     esac
@@ -320,9 +332,20 @@ main() {
         "$ROOT/tool/documentation/surfaces.json" > "$WORK/markdown.txt"
       load_sources "$ROOT" "$WORK/markdown.txt" "$WORK/markdown.json"
       extract_snippets "$WORK/markdown.json"; return;;
+    create)
+      [[ -n "$output" && -n "$name" ]] || fail 'Usage: validate.sh create NAME --output=NEW_DIRECTORY'
+      jq -e --arg name "$name" '.workflows[] | select(.name == $name)' "$METADATA" > "$WORK/workflow.json" ||
+        fail "Unknown quickstart: $name"
+      collect_sources
+      extract_snippets "$WORK/sources.json" > "$WORK/snippets.json"
+      [[ "$output" == /* ]] || output="$PWD/$output"
+      mkdir -- "$output" || fail "Choose a new directory with an existing parent: $output"
+      materialize "$WORK/workflow.json" "$name" "$WORK/inputs/$name" "$output"
+      printf 'Created %s in %s. Follow docs/quickstarts/%s/README.md to run it.\n' "$name" "$output" "$name"
+      return;;
     sync|check) check_sources; return;;
     all|run) check_sources;;
-    *) fail 'Usage: validate.sh check|snippets|all|run [workflow] [--source=local|git] [--service-kind=all|none|mysql|mongo|dynamodb]';;
+    *) fail 'Usage: validate.sh check|snippets|create|all|run [workflow] [--output=NEW_DIRECTORY] [--source=local|git] [--service-kind=all|none|mysql|mongo|dynamodb]';;
   esac
   TIMEOUT=$(timeout_tool); need dart; need tar
   # Do not inherit hook Git state or the caller's example-specific settings.

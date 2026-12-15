@@ -1,7 +1,10 @@
 # Develop and test DDDart
 
-Run `dart pub get` from the repository root. Use the SDK constraint in the
-[root pubspec](../pubspec.yaml). Make changes in the relevant package under
+Check `dart --version` and `git --version` before `dart pub get` at the
+repository root. The [root pubspec](../pubspec.yaml) covers the checkout.
+Use the [CI SDK](../.github/workflows/test.yml) to reproduce generation and
+formatting checks. Each standalone [example](../docs/QUICKSTARTS.md) also has
+its own manifest and SDK range. Make changes in the relevant package under
 `packages/`, update regressions and examples with the code, then run the
 checks for the affected packages.
 

@@ -15,6 +15,12 @@ AggregateRoot, Entity, Value and DomainEvent hierarchies and resolves inherited
 typed identity state. Open/erased identity types and unsupported fields fail
 generation. There is no runtime reflection fallback.
 
+A private field such as `_confirmed` needs an explicit mapping. For an
+example with a public record and a private rule, see the
+[reservation walkthrough](../../docs/quickstarts/reservation/README.md).
+Each persisted public field must match a named argument on the unnamed
+constructor. Keep `dart:convert` in the library that owns the generated part.
+
 ## Configuration and errors
 
 [Serialization semantics](../../docs/SERIALIZATION.md) is the authoritative

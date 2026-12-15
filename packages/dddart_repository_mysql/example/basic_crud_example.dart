@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_print
 
 import 'package:dddart/dddart.dart';
+import 'package:dddart_repository_mysql/dddart_repository_mysql.dart';
 import 'package:dddart_repository_mysql_example/domain/address.dart';
 import 'package:dddart_repository_mysql_example/domain/money.dart';
 import 'package:dddart_repository_mysql_example/domain/order.dart';
@@ -44,7 +45,11 @@ Future<void> main() async {
 
     // Step 4: Create and save a new order
     print('4. Creating and saving a new order...');
+    // A fixed starting time makes the first save visible even on coarse clocks.
+    final initialTime = DateTime.utc(2000);
     final order = Order(
+      createdAt: initialTime,
+      updatedAt: initialTime,
       customerName: 'John Doe',
       shippingAddress: const Address(
         street: '123 Main St',
@@ -84,6 +89,10 @@ Future<void> main() async {
     // Step 5: Retrieve the order by ID
     print('5. Retrieving order by ID...');
     final retrievedOrder = await orderRepo.getById(order.id);
+    if (retrievedOrder.createdAt != initialTime ||
+        !retrievedOrder.updatedAt.isAfter(initialTime)) {
+      throw StateError('Expected the first save to change only updatedAt');
+    }
     print('   ✓ Order retrieved');
     print('   Customer: ${retrievedOrder.customerName}');
     print('   Shipping: ${retrievedOrder.shippingAddress.city}, '
@@ -101,7 +110,9 @@ Future<void> main() async {
     // Step 6: Update the order
     print('6. Updating order...');
     final updatedOrder = Order(
-      id: order.id,
+      id: retrievedOrder.id,
+      createdAt: retrievedOrder.createdAt,
+      updatedAt: retrievedOrder.updatedAt,
       customerName: 'John Smith', // Updated name
       shippingAddress: retrievedOrder.shippingAddress,
       billingAddress: retrievedOrder.billingAddress,
@@ -114,12 +125,25 @@ Future<void> main() async {
         ),
       ],
     );
+    if (updatedOrder.updatedAt != retrievedOrder.updatedAt) {
+      throw StateError('The edit changed the last save time');
+    }
     await orderRepo.save(updatedOrder);
     print('   ✓ Order updated\n');
 
     // Step 7: Verify the update
     print('7. Verifying update...');
     final verifiedOrder = await orderRepo.getById(order.id);
+    // The MySQL dialect stores UTC DATETIME values at whole-second precision.
+    const dialect = MysqlDialect();
+    if (verifiedOrder.customerName != updatedOrder.customerName ||
+        verifiedOrder.items.length != 3 ||
+        verifiedOrder.items.last.productName != 'Doohickey' ||
+        verifiedOrder.createdAt != retrievedOrder.createdAt ||
+        dialect.encodeDateTime(verifiedOrder.updatedAt) !=
+            dialect.encodeDateTime(updatedOrder.updatedAt)) {
+      throw StateError('The updated order or timestamps did not round-trip');
+    }
     print('   ✓ Update verified');
     print('   Customer: ${verifiedOrder.customerName}');
     print('   Items: ${verifiedOrder.items.length}');

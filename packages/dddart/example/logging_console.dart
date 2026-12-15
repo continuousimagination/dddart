@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:dddart/dddart.dart';
 
 import 'lib/user_aggregate.dart';
@@ -22,7 +21,7 @@ Future<void> main() async {
   Logger.root.level = Level.ALL;
 
   // Attach a console handler that prints log records
-  Logger.root.onRecord.listen((record) {
+  final logs = Logger.root.onRecord.listen((record) {
     print('${record.level.name}: ${record.time}: ${record.message}');
     if (record.error != null) {
       print('  Error: ${record.error}');
@@ -36,8 +35,12 @@ Future<void> main() async {
   print('=' * 60);
   print('');
 
-  await _demonstrateEventBusLogging();
-  await _demonstrateRepositoryLogging();
+  try {
+    await _demonstrateEventBusLogging();
+    await _demonstrateRepositoryLogging();
+  } finally {
+    await logs.cancel();
+  }
 
   print('\n${'=' * 60}');
   print('✅ Console logging example completed!');
@@ -50,32 +53,29 @@ Future<void> _demonstrateEventBusLogging() async {
   print('-' * 60);
 
   final eventBus = EventBus();
+  try {
+    // Create a subscription (logs at FINE level)
+    final received = eventBus.on<UserRegisteredEvent>().first;
 
-  // Create a subscription (logs at FINE level)
-  final subscription = eventBus.on<UserRegisteredEvent>().listen((event) {
-    print('  📧 Application: Sending welcome email to ${event.email}');
-  });
+    // Register a user (raises an event)
+    final user = UserAggregate.register(
+      email: 'console.demo@example.com',
+      fullName: 'Console Demo User',
+      organizationId: 'org-console',
+    );
 
-  // Register a user (raises an event)
-  final user = UserAggregate.register(
-    email: 'console.demo@example.com',
-    fullName: 'Console Demo User',
-    organizationId: 'org-console',
-  );
+    // Publish the event (logs at FINE level)
+    final userBatch = user.captureUncommittedEvents();
+    for (final event in userBatch.events) {
+      eventBus.publish(event);
+    }
+    user.markEventsAsCommitted(batch: userBatch);
 
-  // Publish the event (logs at FINE level)
-  final userBatch = user.captureUncommittedEvents();
-  for (final event in userBatch.events) {
-    eventBus.publish(event);
+    final registration = await received;
+    print('Application received a registration for ${registration.fullName}');
+  } finally {
+    await eventBus.close();
   }
-  user.markEventsAsCommitted(batch: userBatch);
-
-  // Give the stream time to process
-  await Future.delayed(Duration(milliseconds: 50));
-
-  // Clean up (logs at INFO level)
-  await subscription.cancel();
-  await eventBus.close();
 
   print('-' * 60);
   print('');
@@ -109,8 +109,9 @@ Future<void> _demonstrateRepositoryLogging() async {
   // Try to retrieve deleted user (logs at SEVERE level)
   try {
     await repository.getById(user.id);
-  } catch (e) {
-    print('  ✓ Expected error: User not found after deletion');
+    throw StateError('The missing user was returned');
+  } on RepositoryException catch (error) {
+    if (error.type != RepositoryExceptionType.notFound) rethrow;
   }
 
   print('-' * 60);

@@ -11,7 +11,9 @@ import 'package:http/http.dart' as http;
 
 /// Authenticates a client through Amazon Cognito's OAuth authorization flow.
 class CognitoAuthProvider implements AuthProvider {
-  /// Creates a Cognito authentication provider.
+  /// Creates a Cognito authentication provider. Supply a [credentialsPath]
+  /// or a [credentialStore]. Navigation via [beginLogin] and [completeLogin]
+  /// also requires a [loginStore] that survives the redirect.
   CognitoAuthProvider({
     required this.cognitoDomain,
     required this.clientId,

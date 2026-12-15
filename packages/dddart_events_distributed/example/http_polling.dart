@@ -51,30 +51,70 @@ Future<void> main() async {
     aggregateKind: (_) => 'counter',
     interval: const Duration(milliseconds: 50),
   );
-  try {
-    final watch = client.watch(reference);
-    await watch.ready.timeout(const Duration(seconds: 5));
-    if (watch.status != EventWatchStatus.active) {
-      throw StateError('Demo watch was denied');
-    }
-    // A fresh watch starts at the current head; publish only after it is ready.
-    final received = watch.events.first.timeout(const Duration(seconds: 5));
-    final event = CounterChanged(aggregateId: reference.id, value: 1);
-    final EventPublisher publisher = client.publisher;
-    if (!await publisher.publish(event)) {
+  Future<void> publish(CounterChanged event) async {
+    if (!await client.publisher.publish(event)) {
       throw StateError('Event publication was not accepted');
     }
-    final delivered = await received as CounterChanged;
-    if (delivered.eventId != event.eventId || delivered.value != 1) {
-      throw StateError('Polling did not preserve the accepted event');
-    }
+  }
+
+  try {
+    final watch = client.watch(reference);
+    // Start listening immediately. A broadcast stream drops earlier deliveries.
+    final first = watch.events.take(1).toList();
+    await requireActive(watch);
+    final event = CounterChanged(aggregateId: reference.id, value: 1);
+    await publish(event);
+    final delivered = (await first.timeout(timeout)).single as CounterChanged;
+    checkDelivery(event, delivered);
     print(
-      'HTTP polling accepted and delivered counter value ${delivered.value}.',
-    );
+        'HTTP polling accepted and delivered counter value ${delivered.value}.');
+
+    // This example has one writer. We have processed the only change so far.
+    // In a real app a checkpoint can cover work still waiting in a listener.
+    final saved = watch.checkpoint!;
     await watch.close();
+
+    // Publish two changes while the listener is offline.
+    final second = CounterChanged(aggregateId: reference.id, value: 2);
+    final third = CounterChanged(aggregateId: reference.id, value: 3);
+    await publish(second);
+    await publish(third);
+
+    final resumed = client.watch(reference, checkpoint: saved);
+    // Catch-up starts before ready completes. Deduplicate by occurrence ID.
+    // Keep a durable record of applied IDs if effects must survive a restart.
+    final seen = <Identity>{event.eventId};
+    final recovery = resumed.events
+        .where((change) => seen.add(change.eventId))
+        .take(2)
+        .toList();
+    await requireActive(resumed);
+    final changes = await recovery.timeout(timeout);
+    checkDelivery(second, changes.first as CounterChanged);
+    checkDelivery(third, changes.last as CounterChanged);
+    print('Resumed from the checkpoint and recovered values 2 and 3.');
+    await resumed.close();
   } finally {
     await client.close();
     await server.close(force: true);
+  }
+}
+
+const timeout = Duration(seconds: 5);
+
+Future<void> requireActive(AggregateEventWatch watch) async {
+  await watch.ready.timeout(timeout);
+  if (watch.status != EventWatchStatus.active) {
+    throw StateError('Cannot watch the demo counter: ${watch.status}');
+  }
+}
+
+void checkDelivery(CounterChanged sent, CounterChanged received) {
+  if (received.eventId != sent.eventId ||
+      received.aggregateId != sent.aggregateId ||
+      received.occurredAt != sent.occurredAt ||
+      received.value != sent.value) {
+    throw StateError('Polling did not preserve the accepted event');
   }
 }
 
@@ -105,9 +145,23 @@ class CounterChanged extends DomainEvent<UuidValue, UuidValue> {
     required super.aggregateId,
     required this.value,
     UuidValue? eventId,
-    super.occurredAt,
+    DateTime? occurredAt,
     super.context,
-  }) : super(eventId: eventId ?? UuidValue.generate());
+  }) : super(
+          eventId: eventId ?? UuidValue.generate(),
+          occurredAt: (occurredAt ?? DateTime.now()).toUtc(),
+        );
+
+  // Older payloads may lack a time zone. Preserve their original representation
+  // so their timestamps still agree with the stored envelope during replay.
+  CounterChanged._restored({
+    required super.aggregateId,
+    required super.eventId,
+    required super.occurredAt,
+    required super.context,
+    required this.value,
+  });
+
   final int value;
 
   Map<String, dynamic> toJson() => {
@@ -118,7 +172,8 @@ class CounterChanged extends DomainEvent<UuidValue, UuidValue> {
         'value': value,
       };
 
-  static CounterChanged fromJson(Map<String, dynamic> json) => CounterChanged(
+  static CounterChanged fromJson(Map<String, dynamic> json) =>
+      CounterChanged._restored(
         aggregateId: UuidValue.fromString(json['aggregateId'] as String),
         eventId: UuidValue.fromString(json['eventId'] as String),
         occurredAt: DateTime.parse(json['occurredAt'] as String),

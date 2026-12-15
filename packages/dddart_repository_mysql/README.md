@@ -14,7 +14,8 @@ Use `@GenerateMysqlRepository` with a concrete `AggregateRoot<I>`, complete
 constructor and owning generated part. The standalone workflow includes JSON
 serialization and both builders. Identity codecs map native/scoped identities to
 canonical keys; UUID is the stock identity. MySQL keys use VARBINARY(1024), and
-over-budget or malformed keys fail before I/O. DateTime uses DATETIME, booleans
+over-budget or malformed keys fail before I/O. DateTime uses UTC DATETIME at
+whole-second precision, booleans
 TINYINT(1), and values use embedded columns. See [SQL mappings](../dddart_repository_sql/README.md).
 
 Primitive/value List, Set and Map collections and entity Lists have generator
@@ -33,11 +34,14 @@ A shared connection serializes concurrent operations and coordinates nested
 ordinary transactions. Each independent connection has its own coordinator.
 Use application-owned lifecycle/dependency injection to share connections.
 
-Declare bounded domain reads on a custom repository interface and implement the
-generated abstract base in the model's owning library. The
-[custom repository example](example/custom_repository_example.dart) includes
-its handwritten query implementation. Use query parameters for values and trusted
-schema identifiers; never concatenate untrusted input into SQL.
+Pass a custom interface to the annotation's `implements:` parameter. Standard
+operations alone generate a concrete repository. If the interface adds queries,
+extend the generated abstract base in the model's owning library. The
+[custom repository example](example/custom_repository_example.dart) uses a
+[handwritten query](example/lib/domain/order_with_custom_repo_impl.dart) that
+filters and limits orders in SQL, breaking timestamp ties by ID. One more query
+loads all the items for that page in the same transaction. Bind parameters for
+input values and use only trusted schema names and SQL expressions.
 
 ## Atomicity, errors and publication
 

@@ -44,7 +44,8 @@ class AuthEndpoints<TClaims, TRefreshToken extends RefreshToken,
   final Future<String?> Function(String username, String password)
       userValidator;
 
-  /// Verification URI for device flow
+  /// The CLI displays this verification URI verbatim. Use an absolute URL
+  /// pointing at the server's `/auth/device/verify` route for device login.
   final String verificationUri;
 
   /// How long device codes are valid
@@ -280,7 +281,7 @@ class AuthEndpoints<TClaims, TRefreshToken extends RefreshToken,
     }
   }
 
-  /// GET /auth/device/verify - Verification page for user
+  /// Register both GET and POST on `/auth/device/verify` for this handler.
   ///
   /// Displays an HTML form for entering the user code. On submit,
   /// authenticates the user and approves the device code.

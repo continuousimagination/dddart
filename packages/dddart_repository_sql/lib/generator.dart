@@ -1,5 +1,7 @@
 /// Supported build-time extension API for SQL adapter generators.
 ///
+/// [SQL adapter setup and extension points](https://github.com/continuousimagination/dddart/blob/main/packages/dddart_repository_sql/README.md)
+///
 /// These helpers consume resolved analyzer elements. Use this library only in
 /// builder code; application runtime imports belong in dddart_repository_sql.dart.
 /// CollectionKind is the collection analyzer's enum. Relationship analysis keeps

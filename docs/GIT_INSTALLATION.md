@@ -4,7 +4,18 @@ Use the [quickstarts](QUICKSTARTS.md) for a new application. Their example
 pubspecs contain the SDK constraint, dependency sources, and any overrides
 needed by the sample.
 
+The shared pin includes repository write timestamps and the generated
+`persistedEntities` callback. You can [exercise both with JSON](quickstarts/json/README.md#give-custom-identities-a-codec).
+It predates the checkout’s private-field diagnostic and webhook log
+redaction. With this pin, keep private state behind an explicit storage
+mapping and avoid forwarding raw webhook log records. The package examples
+use the checkout’s own code.
+
 ## Add DDDart to an existing application
+
+Run `dart --version` and `git --version`. Check your SDK against the
+[standalone manifest](quickstarts/core/pubspec.yaml.txt) and confirm Pub
+can reach GitHub and the package registry.
 
 Choose a full commit SHA. Use it for every DDDart Git dependency in your app.
 The [core example pubspec](quickstarts/core/pubspec.yaml.txt) shows a tested
@@ -33,10 +44,23 @@ Some packages already resolve their sibling packages from the Git checkout.
 Others still declare hosted DDDart dependencies. When Pub tries to resolve such
 a sibling from the hosted registry, add its Git entry under
 `dependency_overrides` in your application's root pubspec, with the same SHA.
-Keep direct dependencies for packages your code imports. Use the adapter
-quickstart to find its override entries. For packages without a standalone
-quickstart, check their pubspecs for hosted DDDart siblings and follow their
-dependencies until every DDDart package resolves from the chosen checkout.
+Keep direct dependencies for packages your code imports.
+
+To generate both sections for any combination, use Bash and jq at the root
+of a DDDart checkout. List each DDDart package you import. For example, an
+app combining AppSync, DynamoDB history and Slack can run
+
+```sh
+bash tool/documentation/dependencies.sh dddart_events_appsync dddart_events_dynamodb dddart_webhooks_slack
+```
+
+[The script](../tool/documentation/dependencies.sh) reads the shared pin and
+[package graph](../tool/validation/inventory.json). It prints YAML without
+editing files. Merge the entries under the existing headings in your root
+pubspec, replacing any older DDDart entries. The override list includes the
+direct packages so every reference uses the same Git commit. Add third-party
+packages your app imports and any build tools separately. See the
+[JSON manifest](quickstarts/json/pubspec.yaml.txt) for a builder example.
 
 Run `dart pub get` (or `flutter pub get` in a Flutter project) and commit the
 application's `pubspec.lock` to record the resolved dependency graph.

@@ -84,3 +84,14 @@ application logging. HTTP responses still apply their own error/redaction policy
 
 Try the [JSON quickstart](quickstarts/json/README.md) to round-trip a model
 with a generated serializer.
+
+## Rebuild private state
+
+The generated part uses the imports of its owning library. Include
+`dart:convert` and provide an unnamed constructor with public named
+parameters matching the fields to restore. A private backing field such as
+`_confirmed` cannot be passed as `confirmed` automatically. Use a public
+storage representation with explicit mapping, as in the
+[reservation walkthrough](quickstarts/reservation/README.md), or write a
+serializer. Restore the original IDs, timestamps and decision without
+running a command that raises new events.

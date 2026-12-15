@@ -67,8 +67,10 @@ void main() {
       contains('attribute_not_exists(pk)'),
     );
     expect((transaction[1] as Map)['Put']['Item']['position']['N'], '1');
-    expect((transaction[1] as Map)['Put']['Item']['ingestedAt']['S'],
-        ingestedAt.toIso8601String());
+    expect(
+      (transaction[1] as Map)['Put']['Item']['ingestedAt']['S'],
+      ingestedAt.toIso8601String(),
+    );
     expect(
       (transaction.last as Map)['Put']['Item']['pk']['S'],
       'e#${jsonEncode(['uuid', (envelope.id as UuidValue).uuid])}',

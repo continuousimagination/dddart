@@ -17,6 +17,7 @@ import 'package:dddart_rest/dddart_rest.dart';
 import 'package:dddart_serialization/dddart_serialization.dart';
 import 'package:shelf/shelf.dart';
 
+import 'lib/demo_server.dart';
 import 'lib/json_serializer_support.dart';
 
 // Domain model - Document owned by a user
@@ -198,9 +199,7 @@ class DocumentSerializer extends ExampleJsonSerializer<Document> {
   }
 }
 
-void main() async {
-  print('Starting authorization example...\n');
-
+Future<Handler> buildAuthorizationExample() async {
   // Create repositories
   final documentRepo = DocumentRepository();
   final refreshTokenRepo = InMemoryRefreshTokenRepository<RefreshToken>();
@@ -232,7 +231,7 @@ void main() async {
 
   // Create authentication handler
   final authHandler = JwtAuthHandler<UserClaims, RefreshToken>(
-    secret: 'your-256-bit-secret-key-change-in-production',
+    secret: demoSigningKey(),
     refreshTokenRepository: refreshTokenRepo,
     refreshTokenLifecycle: const StandardRefreshTokenLifecycle(),
     claimsLoader: (userId) async => claimsByUserId[userId],
@@ -308,9 +307,13 @@ void main() async {
     );
   });
 
-  await server.start();
+  return server.buildHandler();
+}
 
-  print('✓ Server running on http://localhost:8080\n');
+Future<void> main() async {
+  await serveDemo(await buildAuthorizationExample());
+
+  print('✓ Server running on $demoOrigin\n');
   print('This example demonstrates authorization with resource ownership.\n');
   print('Test users:');
   print('  - alice / password123 (regular user, owns doc-1 and doc-2)');
@@ -318,17 +321,21 @@ void main() async {
   print('  - admin / admin123 (admin, can modify any document)');
   print('\nTry these commands:\n');
   print('# 1. Login as Alice');
-  print('curl -X POST http://localhost:8080/auth/login \\');
+  print('curl -X POST $demoOrigin/auth/login \\');
   print('  -H "Content-Type: application/json" \\');
   print('  -d \'{"username":"alice","password":"password123"}\'');
   print('\n# 2. Get Alice\'s documents (use token from step 1)');
-  print('curl http://localhost:8080/documents?ownerId=user-alice-id \\');
+  print('curl -i "$demoOrigin/documents?ownerId=user-alice-id" \\');
   print('  -H "Authorization: Bearer <alice_token>"');
-  print('\n# 3. Try to get Bob\'s documents as Alice (should fail with 403)');
-  print('curl http://localhost:8080/documents?ownerId=user-bob-id \\');
+  print('\n# 3. Filter by Bob as Alice. Expect 200, [] and X-Total-Count 0.');
+  print('curl -i "$demoOrigin/documents?ownerId=user-bob-id" \\');
+  print('  -H "Authorization: Bearer <alice_token>"');
+  print('\n# Read the private document directly. Expect 403.');
+  print(
+      'curl -i $demoOrigin/documents/00000000-0000-0000-0000-000000000003 \\');
   print('  -H "Authorization: Bearer <alice_token>"');
   print('\n# 4. Update Alice\'s document (should succeed)');
-  print('curl -X PUT http://localhost:8080/documents/'
+  print('curl -i -X PUT $demoOrigin/documents/'
       '00000000-0000-0000-0000-000000000001 \\');
   print('  -H "Authorization: Bearer <alice_token>" \\');
   print('  -H "Content-Type: application/json" \\');
@@ -336,7 +343,7 @@ void main() async {
       '"title":"Updated","content":"New content",'
       '"ownerId":"user-alice-id"}\'');
   print('\n# 5. Try to update Bob\'s document as Alice (should fail with 403)');
-  print('curl -X PUT http://localhost:8080/documents/'
+  print('curl -i -X PUT $demoOrigin/documents/'
       '00000000-0000-0000-0000-000000000003 \\');
   print('  -H "Authorization: Bearer <alice_token>" \\');
   print('  -H "Content-Type: application/json" \\');
@@ -344,10 +351,10 @@ void main() async {
       '"title":"Hacked","content":"Malicious",'
       '"ownerId":"user-bob-id"}\'');
   print('\n# 6. Login as admin and update any document (should succeed)');
-  print('curl -X POST http://localhost:8080/auth/login \\');
+  print('curl -X POST $demoOrigin/auth/login \\');
   print('  -H "Content-Type: application/json" \\');
   print('  -d \'{"username":"admin","password":"admin123"}\'');
-  print('\ncurl -X PUT http://localhost:8080/documents/'
+  print('\ncurl -i -X PUT $demoOrigin/documents/'
       '00000000-0000-0000-0000-000000000003 \\');
   print('  -H "Authorization: Bearer <admin_token>" \\');
   print('  -H "Content-Type: application/json" \\');

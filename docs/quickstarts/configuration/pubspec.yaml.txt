@@ -6,5 +6,5 @@ dependencies:
   dddart_config:
     git:
       url: https://github.com/continuousimagination/dddart.git
-      ref: 736ff36195ad1c78fe458811b8187db556d586fe
+      ref: 65e00020886232fe734350ebd90913066cd223ad
       path: packages/dddart_config

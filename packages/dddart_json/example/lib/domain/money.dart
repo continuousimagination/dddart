@@ -5,49 +5,36 @@ import 'package:dddart_json/dddart_json.dart';
 
 part 'money.g.dart';
 
-/// Value object representing a monetary amount with currency.
+/// Prices in currencies with two decimal places. Accept whole cents and
+/// whole quantities only. Fractional cents must be resolved before entry.
 @Serializable()
 class Money extends Value {
-  const Money({required this.amount, required this.currency});
+  const Money({required this.cents, required this.currency});
 
-  final double amount;
+  final int cents;
   final String currency;
 
   @override
-  List<Object?> get props => [amount, currency];
+  List<Object?> get props => [cents, currency];
 
   @override
-  String toString() => '$amount $currency';
+  String toString() {
+    final sign = cents < 0 ? '-' : '';
+    final fraction = (cents.abs() % 100).toString().padLeft(2, '0');
+    return '$sign${cents.abs() ~/ 100}.$fraction $currency';
+  }
 
-  /// Create zero amount in the given currency
-  Money.zero(String currency) : this(amount: 0.0, currency: currency);
+  Money.zero(String currency) : this(cents: 0, currency: currency);
 
-  /// Add two money amounts (must be same currency)
   Money operator +(Money other) {
     if (currency != other.currency) {
-      throw ArgumentError(
-          'Cannot add different currencies: $currency + ${other.currency}');
+      throw ArgumentError('Cannot add $currency and ${other.currency}');
     }
-    return Money(amount: amount + other.amount, currency: currency);
+    return Money(cents: cents + other.cents, currency: currency);
   }
 
-  /// Multiply money by a factor
-  Money operator *(double factor) {
-    return Money(amount: amount * factor, currency: currency);
-  }
+  Money operator *(int quantity) =>
+      Money(cents: cents * quantity, currency: currency);
 
-  /// Check if this amount is greater than another
-  bool operator >(Money other) {
-    if (currency != other.currency) {
-      throw ArgumentError(
-          'Cannot compare different currencies: $currency > ${other.currency}');
-    }
-    return amount > other.amount;
-  }
-
-  /// Check if this is a positive amount
-  bool get isPositive => amount > 0;
-
-  /// Check if this is zero
-  bool get isZero => amount == 0;
+  bool get isPositive => cents > 0;
 }

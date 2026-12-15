@@ -3,6 +3,9 @@
 Let an application service say what it needs through a constructor. The
 application entrypoint chooses a repository that can provide it.
 
+This short example isolates dependency injection. To follow the full
+reservation model through a service, [run the reservation walkthrough](../quickstarts/reservation/README.md).
+
 ## Put the repository in the constructor
 
 In the application from [Getting started](../quickstarts/core/README.md),

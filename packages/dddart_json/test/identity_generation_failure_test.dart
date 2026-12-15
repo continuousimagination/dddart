@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 
 void main() {
   test(
-    'generation rejects erased identities and unsupported key declarations',
+    'generation explains unsupported identities, keys and private fields',
     () async {
       var root = Directory.current.absolute;
       while (!File('${root.path}/pubspec.yaml').existsSync() ||
@@ -51,6 +51,15 @@ dependency_overrides:
       const cases = <String, String>{
         '''
 @Serializable()
+class Reservation extends AggregateRoot<UuidValue> {
+  Reservation({required super.id, required bool confirmed, super.createdAt,
+    super.updatedAt}) : _confirmed = confirmed;
+  final bool _confirmed;
+  bool get confirmed => _confirmed;
+}
+''': 'private field "_confirmed" cannot be reconstructed',
+        '''
+@Serializable()
 class ErasedIdentity extends AggregateRoot<Identity> {
   ErasedIdentity({required super.id, super.createdAt, super.updatedAt});
 }
@@ -93,6 +102,6 @@ ${entry.key}
         expect(File('${lib.path}/model.g.dart').existsSync(), isFalse);
       }
     },
-    timeout: const Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 4)),
   );
 }

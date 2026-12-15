@@ -20,8 +20,15 @@ class UserSerializer extends ExampleJsonSerializer<User> {
 
   @override
   User deserialize(String data, [SerializationConfig? config]) {
-    final json = jsonDecode(data);
-    return fromJson(json, config);
+    try {
+      return fromJson(jsonDecode(data), config);
+    } on TypeError {
+      // Missing fields and incorrect JSON shapes are client input errors.
+      throw const FormatException(
+          'Expected user details, address and timestamps.');
+    } on FormatException {
+      throw const FormatException('Invalid user data.');
+    }
   }
 
   /// Converts a User to a JSON map

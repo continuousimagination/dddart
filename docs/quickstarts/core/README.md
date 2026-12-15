@@ -1,10 +1,14 @@
 # Core model and local events
 
-An order can be placed once. Give the order a `place()` method that enforces
-that rule, save it in memory, and listen for `OrderPlaced`. You only need the
-Dart SDK and access to fetch the dependencies.
+An order keeps the same ID as it changes. The order decides whether it can be
+placed. The application saves the order, then tells listeners what happened.
+If the save fails, the event stays on the order for the caller to handle.
 
 ## Set up the application
+
+Before creating files, run `dart --version` and `git --version`. Check the
+SDK range in the [manifest](pubspec.yaml.txt). Pub needs network access to
+fetch the pinned Git sources and hosted dependencies.
 
 Create an empty application outside the DDDart repository:
 
@@ -100,6 +104,8 @@ Remove the extra call to restore the successful run.
 
 ## Where to go next
 
+- For a tested application that carries one rule through JSON, SQLite and
+  HTTP, [confirm a reservation once](../reservation/README.md).
 - To put a rule on a value, such as a positive seat count, follow
   [Model a domain](../../guides/modeling.md) using this same application.
 - To send the model across a boundary, follow the [JSON quickstart](../json/README.md).

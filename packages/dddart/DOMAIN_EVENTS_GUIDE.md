@@ -75,7 +75,10 @@ when their owner is disposed. Await `close()` when shutting down the bus.
 `publish` returning does not mean asynchronous listeners completed; wait for an
 application-owned completion signal when completion matters.
 
-Handle failures inside asynchronous listeners. The bus is not a transaction
+Handle failures inside asynchronous listeners. The
+[stock-check example](example/error_handling_example.dart) awaits each
+reservation in a `try` block. A subscription’s `onError` handles stream error
+events. It cannot catch a failed future returned by an `onData` callback. The bus is not a transaction
 coordinator, retry queue or compensation engine. Model retries and compensating
 actions in the application and make external side effects idempotent where needed.
 Remote receipt uses `deliver`, which avoids the outbound `onPublished` stream;

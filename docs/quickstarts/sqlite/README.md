@@ -8,6 +8,10 @@ It does not run in a browser. The in-memory database is discarded when closed.
 
 ## Set up the application
 
+Before creating files, run `dart --version` and `git --version`. Check the
+SDK range in the [manifest](pubspec.yaml.txt). Pub needs network access to
+fetch the pinned Git sources and hosted dependencies.
+
 Create an empty directory **outside this repository**, then create the named files:
 
 ```sh
@@ -93,3 +97,6 @@ hello: persisted
 The note was loaded by ID from SQLite. This example opens an in-memory database.
 To keep it after the process exits, use `SqliteConnection.file('notes.db')` and
 omit the demo’s `deleteById` call. See the [SQLite guide](../../../packages/dddart_repository_sqlite/README.md).
+
+Try the [reservation walkthrough](../reservation/README.md) to close a file,
+reopen it and verify that the same rule still holds on a fresh instance.

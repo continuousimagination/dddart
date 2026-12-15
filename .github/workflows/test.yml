@@ -163,7 +163,9 @@ jobs:
 
       - name: Validate documented service quickstart
         if: matrix.name == 'dddart_repository_mongodb'
-        run: bash tool/documentation/validate.sh all --service-kind=mongo
+        run: |
+          bash tool/documentation/validate.sh all --service-kind=mongo
+          bash tool/documentation/validate.sh all --service-kind=mongo --source=git
 
   dynamodb-packages:
     needs: inventory
@@ -210,7 +212,9 @@ jobs:
 
       - name: Validate documented service quickstart
         if: matrix.name == 'dddart_repository_dynamodb'
-        run: bash tool/documentation/validate.sh all --service-kind=dynamodb
+        run: |
+          bash tool/documentation/validate.sh all --service-kind=dynamodb
+          bash tool/documentation/validate.sh all --service-kind=dynamodb --source=git
 
   mysql-packages:
     needs: inventory
@@ -266,7 +270,9 @@ jobs:
 
       - name: Validate documented service quickstart
         if: matrix.name == 'dddart_repository_mysql'
-        run: bash tool/documentation/validate.sh all --service-kind=mysql
+        run: |
+          bash tool/documentation/validate.sh all --service-kind=mysql
+          bash tool/documentation/validate.sh all --service-kind=mysql --source=git
 
   examples:
     needs: inventory
@@ -429,6 +435,15 @@ jobs:
           dart tool/validation/validate.dart example
           "${{ matrix.name }}" --mode=ci
 
+  appsync-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the AppSync Lambda image without pushing
+        run: docker build --platform linux/amd64 --file packages/dddart_events_appsync/deploy/Dockerfile .
+
   documentation:
     needs: inventory
     runs-on: ubuntu-latest
@@ -446,6 +461,7 @@ jobs:
         run: |
           bash -n tool/documentation/common.sh
           bash -n tool/documentation/validate.sh
+          bash -n tool/documentation/dependencies.sh
           bash -n tool/documentation/self_test.sh
       - name: Check published source and API classifications
         run: bash tool/documentation/validate.sh check
@@ -453,3 +469,5 @@ jobs:
         run: bash tool/documentation/self_test.sh
       - name: Run isolated documented workflows and portable JS checks
         run: bash tool/documentation/validate.sh all --service-kind=none
+      - name: Verify the pinned Git manifests (none)
+        run: bash tool/documentation/validate.sh all --service-kind=none --source=git

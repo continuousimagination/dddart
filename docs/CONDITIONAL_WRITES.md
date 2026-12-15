@@ -1,9 +1,14 @@
 # Atomic aggregate writes
 
-Two callers load the same order. The first saves a change. How does the second
-know its copy is stale? Load the aggregate with its revision and include that
-revision in the write. Run the [two-writer example](../packages/dddart/example/conditional_writes.dart)
-to see the conflict and the application’s decision to retry.
+Two callers read a counter at zero. One adds 1. The other tries to add 10
+using the old revision. The store rejects it. Reloading and applying the
+increment to 1 gives 11. Run the [counter example](../packages/dddart/example/README.md)
+to see both reads and the rejected write.
+
+Sometimes the action no longer makes sense. In the
+[reservation walkthrough](quickstarts/reservation/README.md), someone else
+has already confirmed the booking. The HTTP service returns 409 and sends no
+second event.
 
 ## Save one aggregate against its revision
 

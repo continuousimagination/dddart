@@ -6,6 +6,10 @@ If you're new to DDDart, [place an order in a small Dart app](quickstarts/core/R
 You’ll enforce a rule, save the order, and see a listener react. Read
 [Why DDDart](guides/philosophy.md) for the ideas behind the example.
 
+Next, [confirm a reservation once](quickstarts/reservation/README.md).
+You’ll test the rule, generate JSON, save to SQLite and send a local HTTP
+request. The guide shows how a second writer can lose a race and what to do next.
+
 If you already have a Dart or Flutter app, [add DDDart from Git](GIT_INSTALLATION.md).
 When you need working code for a particular task, use the [example catalog](QUICKSTARTS.md).
 

@@ -13,16 +13,9 @@ class UserWithCustomRepoMongoRepository
   @override
   Future<UserWithCustomRepo?> findByEmail(String email) async {
     try {
-      final doc = await _collection.findOne(where.eq('email', email));
-
-      if (doc == null) {
-        return null;
-      }
-
-      // Structural id is retained; remove only the physical binary key.
-      doc.remove('_id');
-
-      return _serializer.fromJson(doc);
+      final doc =
+          await _collection.findOne(where.eq('email', email).sortBy('_id'));
+      return doc == null ? null : fromDocument(doc);
     } catch (e) {
       throw RepositoryException(
         'Failed to find user by email: $e',
@@ -32,18 +25,19 @@ class UserWithCustomRepoMongoRepository
     }
   }
 
-  /// Finds all users with the given last name.
   @override
-  Future<List<UserWithCustomRepo>> findByLastName(String lastName) async {
+  Future<List<UserWithCustomRepo>> findByLastName(
+    String lastName, {
+    int limit = 20,
+  }) async {
+    RangeError.checkValueInInterval(limit, 1, 100, 'limit');
     try {
-      final docs =
-          await _collection.find(where.eq('lastName', lastName)).toList();
-
-      return docs.map((doc) {
-        // Structural id is retained; remove only the physical binary key.
-        doc.remove('_id');
-        return _serializer.fromJson(doc);
-      }).toList();
+      final selector = where
+          .eq('lastName', lastName)
+          .sortBy('email')
+          .sortBy('_id')
+          .limit(limit);
+      return await _collection.find(selector).map(fromDocument).toList();
     } catch (e) {
       throw RepositoryException(
         'Failed to find users by last name: $e',

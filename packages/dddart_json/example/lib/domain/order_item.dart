@@ -9,9 +9,9 @@ part 'order_item.g.dart';
 
 /// Value object representing an item within an order.
 ///
-/// Changed from Entity to Value to make the example work.
-/// In a real system, you might keep this as an Entity and handle
-/// the serialization inline within the Order aggregate.
+/// Lines with the same product, quantity and unit price are interchangeable
+/// here. Give lines their own IDs if customers can track or return two
+/// otherwise identical lines independently.
 @Serializable()
 class OrderItem extends Value {
   const OrderItem({
@@ -28,7 +28,7 @@ class OrderItem extends Value {
   List<Object?> get props => [product, quantity, unitPrice];
 
   /// Calculate the total price for this line item
-  Money get totalPrice => unitPrice * quantity.toDouble();
+  Money get totalPrice => unitPrice * quantity;
 
   /// Check if this is a valid order item
   bool get isValid => quantity > 0 && unitPrice.isPositive;

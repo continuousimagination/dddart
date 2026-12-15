@@ -27,6 +27,20 @@ explains how to keep rejected or later occurrences pending.
   `StoredEvent<Identity, Identity>`. The event's aggregate ID must agree with the
   reference. This is a separate wire contract from aggregate CRUD JSON.
 
+Choose UTC when creating remote events. The default `DomainEvent` timestamp
+uses the local clock, and a local `DateTime.toIso8601String()` omits the UTC
+offset. A receiver in another time zone can interpret the same text as a
+different instant. The [counter event](../packages/dddart_events_distributed/example/http_polling.dart)
+converts the timestamp to UTC before `StoredEvent.fromDomainEvent` copies it
+into the envelope and the payload. On a retry, reuse the original instant.
+
+The [AppSync event](../packages/dddart_events_appsync/example/lib/example_domain.dart)
+preserves the original timestamp representation when decoding older records.
+For timestamps without an offset, you need the original time zone to recover
+the intended instant. If you migrate them, update the payload, envelope
+timestamps and any stored content digests together. Appending `Z` alone can
+change the meaning of a local timestamp.
+
 ## Publish after persistence
 
 Generated repositories accept an optional `eventPublisher: client.publisher`.
@@ -49,23 +63,45 @@ occurrence pending. Persistence and publication do not form an atomic outbox.
 
 ## Watch and resume
 
-Run the [loopback HTTP example](../packages/dddart_events_distributed/example/README.md) to watch an aggregate locally.
+Run the [loopback HTTP example](../packages/dddart_events_distributed/example/README.md).
+The counter changes to 1 while the watch is open. It changes to 2 and 3
+while the watch is closed. Resuming from the saved checkpoint recovers both
+missed changes.
 
-1. Open a watch for the aggregate's logical reference. A fresh watch starts
-   at the current history head. Inspect its status after `ready` for denial
-   or expired history. For an initial state fetch, start the watch first and
-   buffer events during the fetch so there is no gap.
-2. Save the opaque checkpoint with the application's local state, scoped to
-   that reference. Pass it back as `client.watch(reference, checkpoint: saved)`.
-   Checkpoints record committed ingestion progress, independent of domain
-   timestamps. Live frames do not advance that progress.
-3. Handle `revoked` by ending access. If the watch signals `resyncRequired`,
+1. Use `client.watch(reference)` to start at the current history head, or
+   `client.watch(reference, checkpoint: saved)` to recover retained events.
+2. **Listen to `watch.events` immediately, before awaiting `watch.ready`.**
+   Recovery can emit events during the first synchronization. The broadcast
+   stream drops events when there are no listeners. Subscribe to
+   `watch.signals` too if the application needs lifecycle notifications.
+3. Await `watch.ready` with a timeout and check `watch.status` before starting
+   new work. More pages can arrive after readiness. For an initial state
+   fetch, buffer changes from the watch and reconcile them with the loaded
+   state. Applying a change twice can double-count it.
+4. Handle `revoked` by ending access. If the watch signals `resyncRequired`,
    close it, open a fresh watch, and reload the aggregate from its repository.
    History can expire or be deleted before a client catches up.
-4. Connect `pause()` and `resume()` to the application's lifecycle. Pause
+5. Connect `client.pause()` and `client.resume()` to the application's lifecycle. Pause
    stops periodic work and live sockets. Resume uses current credentials and
    catches up. Cancel stream subscriptions and close each watch lease and the
    client when finished.
+
+### What a checkpoint proves
+
+`watch.checkpoint` tracks history read by the transport for this reference.
+It can already cover both changes when the first callback starts. If you
+persist that checkpoint after applying only value 2 and the process crashes,
+resuming can skip value 3. Live frames and domain timestamps do not advance
+the checkpoint.
+
+Save a checkpoint only alongside application state that covers that progress.
+The example controls its only writer, so it knows exactly which change has
+been processed when it saves. If the application cannot establish that
+boundary, reload authoritative state on restart. For side effects, persist
+processed occurrence IDs with the effect where possible, or pass the
+occurrence ID as an idempotency key to the downstream service.
+
+### Watch limits
 
 Leases for the same reference share one watch; conflicting checkpoints for an
 already active reference are rejected. HTTP catch-up batches active references

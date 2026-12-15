@@ -2,6 +2,10 @@
 
 Generate MySQL persistence for a note and exercise it against a disposable database.
 
+Before starting Docker, run `dart --version` and `git --version`. Check the
+SDK range in the [manifest](pubspec.yaml.txt). Pub needs network access to
+fetch the pinned Git sources and hosted dependencies.
+
 ## Start MySQL
 
 Start Docker and run the commands below. They create a disposable database on

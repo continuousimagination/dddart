@@ -15,16 +15,16 @@ import 'lib/domain/user.dart';
 /// - Configuration file structure
 ///
 /// Prerequisites:
-/// - Create config.yaml file (see example below)
-/// - MongoDB running with configured parameters
+/// - A disposable MongoDB instance, defaulting to localhost:27017
+/// - Optional config.yaml file or MONGODB_ environment settings (see below)
 Future<void> main() async {
   print('=== Configuration Integration Example ===\n');
 
   MongoConnection? connection;
   var connectionOpened = false;
   try {
-    // Step 1: Load configuration from file
-    print('1. Loading configuration from config.yaml...');
+    print('1. Loading MongoDB settings from the environment, optional YAML '
+        'and local defaults...');
     final config = await _loadConfiguration();
     print('   ✓ Configuration loaded\n');
 
@@ -32,9 +32,6 @@ Future<void> main() async {
     print('2. Creating MongoDB connection from config...');
     connection = _createConnectionFromConfig(config);
     print('   ✓ Connection created');
-    print('   Host: ${connection.host}');
-    print('   Port: ${connection.port}');
-    print('   Database: ${connection.databaseName}\n');
 
     // Step 3: Open connection
     print('3. Opening connection...');
@@ -62,12 +59,11 @@ Future<void> main() async {
     print('   ✓ User deleted\n');
 
     print('\n=== Example completed successfully ===');
-  } catch (e, stackTrace) {
-    print('\n✗ Error: $e');
-    print('Stack trace: $stackTrace');
-    print('\nMake sure you have created a config.yaml file.');
-    print('See the example configuration below.');
-    rethrow;
+  } catch (_) {
+    // Driver and parser errors can contain credentials or configuration.
+    stderr.writeln('Check the local MongoDB service, MONGODB_ variables and '
+        'config.yaml if present.');
+    exitCode = 1;
   } finally {
     if (connectionOpened) {
       print('\n5. Closing connection...');
@@ -139,25 +135,12 @@ mongodb:
   port: 27017
   database: dddart_example
   
-  # Optional authentication
-  # username: myuser
-  # password: mypassword
+  # For authentication set MONGODB_USERNAME and MONGODB_PASSWORD in the environment.
   # authSource: admin
   
   # Optional verified TLS settings; DocumentDB compatibility is not tested
   # tls: true
   # tlsAllowInvalidCertificates: false
-
-# AWS DocumentDB Example:
-# mongodb:
-#   host: docdb-cluster.cluster-xxx.us-east-1.docdb.amazonaws.com
-#   port: 27017
-#   database: myapp
-#   username: myuser
-#   password: mypassword
-#   authSource: admin
-#   tls: true
-#   tlsAllowInvalidCertificates: false
 
 # Environment Variables Example:
 # YAML values are literal; ${...} is not interpolated by the provider.

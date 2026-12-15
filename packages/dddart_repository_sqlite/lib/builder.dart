@@ -1,6 +1,7 @@
 /// Build runner entrypoint for SQLite repository generation.
 ///
-/// The factory is a build protocol entrypoint, not a runtime or subclassing API.
+/// The build runner calls this factory. Application code uses the annotation
+/// and runtime library shown in the [SQLite quickstart](https://github.com/continuousimagination/dddart/blob/main/docs/quickstarts/sqlite/README.md).
 library;
 
 export 'src/generators/sqlite_repository_generator.dart'

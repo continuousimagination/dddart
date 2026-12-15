@@ -8,6 +8,9 @@ authentication and per-operation authorization.
 
 Start with the public quickstart to serve a note on a loopback port and read it
 without a token. Add a verifier when an operation needs to know who is calling.
+For your next step, choose [routing and queries](#http-and-query-behavior),
+[conditional requests](#conditional-requests) or
+[device login](../dddart_rest_client/example/README.md#try-a-complete-device-login).
 
 ## Optional access policies
 
@@ -95,8 +98,10 @@ collection policy. Scope is application-owned: constrain both the datastore quer
 and its count with the verified tenant/owner, then apply request filters and
 pagination. A request such as `?tenant=someone-else` must never replace that verified
 scope. An empty page can still carry the authorized total count, but never a global
-count. The ownership example applies its scope before filtering and pagination;
-production repositories should perform the equivalent selection in their datastore.
+count. In the [ownership example](example/README.md#compare-query-and-item-permissions),
+Alice gets an empty page with a zero count when she filters by Bob. A direct
+read of Bob's private document gets 403. Production repositories should perform
+the equivalent selection in their datastore.
 
 ### Mutation authorization and atomic persistence
 
@@ -165,14 +170,27 @@ response with a different typed identity is rejected.
 
 ## HTTP and query behavior
 
-`CrudResource<T, I, TClaims>` uses a JsonSerializer and typed repository. Item
-routes support GET, POST, PUT and DELETE as documented in the
-[resource implementation](lib/src/crud_resource.dart). JSON is the supported
-request/response media format. Canonical identity keys are URI-escaped as one
-segment; they are not implicitly UUID strings.
+`CrudResource<T, I, TClaims>` uses a `JsonSerializer` and a typed repository.
+For `path: '/users'` the [router](lib/src/http_server.dart) registers these routes.
+
+| Request | Action |
+| --- | --- |
+| `GET /users` | Return a page using a collection handler or a named filter. |
+| `POST /users` | Create a new identity. An existing ID normally returns 409. |
+| `GET /users/{id}` | Fetch one aggregate. A missing ID returns 404. |
+| `PUT /users/{id}` | Replace (200) or create (201). The route and JSON IDs must match. |
+| `DELETE /users/{id}` | Remove the aggregate (204). An unconditional delete of a missing ID returns 404. |
+
+Send `Content-Type: application/json` for POST and PUT. Encode the canonical
+identity key as one URI segment. The generated repository's `save` uses PUT,
+so saving the same ID twice normally updates it. Use a
+[conditional write](#conditional-requests) to require absence or a known revision.
 
 `collectionHandler` serves unfiltered/pagination-only reads; without it those
-requests return 400. `queryHandlers` selects a named application filter. Handlers
+requests return 400. `queryHandlers` selects one named application filter.
+Combining two filters returns 400. Use `skip` and `take` alongside the filter,
+as in `?firstName=John&take=1`. The [product example](../dddart_repository_rest/example/lib/product.dart)
+encodes both endpoints of a price range as one filter. Handlers
 receive the authorized query scope and must apply it to both rows and total count
 before paging. Client filters may narrow permissions, never widen them.
 `defaultSkip`, `defaultTake` and `maxTake` bound the normalized page request.
@@ -186,13 +204,23 @@ payloads and internal diagnostics out of public errors.
 
 ## Conditional requests
 
-Strong ETags represent coherent persisted revisions, not timestamps. Conditional
-GET can return 304. Mutation preconditions execute through an atomic repository
-capability; `requirePrecondition` can require them. An unsupported backend cannot
-provide compare-and-swap by checking and then saving. Conflicts, unsupported
-capability and uncertain storage outcomes remain distinct; a 412 contains no
-private current body or revision. See [conditional writes](../../docs/CONDITIONAL_WRITES.md)
-and the [two-writer HTTP example](example/etag_concurrency_example.dart).
+Start with the [two-writer HTTP example](example/etag_concurrency_example.dart).
+An item GET from a versioned repository includes a strong `ETag` for the
+persisted revision. Keep the quotes when sending it back. A plain CRUD
+repository supplies no version tag. A timestamp cannot substitute for one.
+
+| Request or result | What to do |
+| --- | --- |
+| Item GET with `If-None-Match: "<tag>"` | Stock CRUD still returns 200 with the item and tag. A 304 cache response requires separate handling. |
+| PUT or DELETE with `If-Match: "<tag>"` | A stale revision gives 412. Reload the item and decide whether to reapply the change. |
+| PUT with `If-None-Match: *` | Atomically create only when absent. An existing item gives 412. |
+| 428 | `requirePrecondition` is enabled. Supply a condition on PUT or DELETE. |
+| 501 | The repository lacks atomic writes or the header is unsupported, for example `If-Match: *`. |
+| Lost acknowledgment or missing revision after a conditional save | The write might have committed. Reconcile with stored state before retrying. |
+
+The [conditional writes guide](../../docs/CONDITIONAL_WRITES.md) describes the
+storage guarantees and the [generated client](../dddart_repository_rest/README.md)
+translates these outcomes into repository results and exceptions.
 
 ## Authentication providers and endpoints
 
@@ -209,18 +237,33 @@ CRUD alone does not implement these auth storage protocols. No verified MongoDB
 authentication adapter is shipped. The in-memory implementations are examples,
 not durable production storage.
 
-AuthEndpoints supplies login, refresh, logout, device verification and token
-redemption routes; consult [its declarations](lib/src/auth_endpoints.dart) for
-request/response fields. Device grants are bound to client ID and consumed once.
+`AuthEndpoints` supplies login, refresh, logout, device verification and token
+redemption handlers. See [its declarations](lib/src/auth_endpoints.dart) for
+request and response fields. Register `handleDeviceVerify` for **both GET
+and POST** on `/auth/device/verify`. Set `verificationUri` to the absolute URL
+the user should visit. The [CLI walkthrough](../dddart_rest_client/example/README.md#try-a-complete-device-login)
+uses a read-only `GET /me` route. Only the server can change account data and assign roles.
+Device grants are bound to client ID and consumed once.
 A lost successful token response can require a new login rather than replay.
 
 [oauth_auth_example.dart](example/oauth_auth_example.dart) demonstrates JWKS-based
-OAuthJwtAuthHandler validation. Issuer, audience, expiration, not-before and clock
-skew are explicit configuration. The external provider owns login; DDDart does not
-provision it. [custom_routes_example.dart](example/custom_routes_example.dart)
+`OAuthJwtAuthHandler` validation. Set the expected issuer, audience and clock
+skew. The handler checks `exp` and `nbf` when present. Its underlying key store
+manages key refresh independently of the retained `cacheDuration` argument.
+Your external provider handles login. [custom_routes_example.dart](example/custom_routes_example.dart)
 shows application routes. Apply authentication deliberately to those handlers.
 
 ## Client platforms
 
-Run the Shelf server on the Dart VM. For a native or browser client, see the
-[client guide](../dddart_rest_client/README.md) for token providers and credential storage.
+Run the Shelf server on the Dart VM. `HttpServer.start()` listens on all IPv4
+interfaces. Use [the loopback helper](example/lib/demo_server.dart) to keep
+sample credentials and test data local. For client sign-in, see the
+[provider and storage guide](../dddart_rest_client/README.md).
+
+For a cross-origin browser client, `allowOrigins` covers basic CRUD. Conditional
+requests and paged reads need additional CORS handling. Use your host's CORS
+middleware around `buildHandler()` instead of the built-in policy. Restrict
+origins, allow `If-Match` and `If-None-Match` alongside `Content-Type` and
+`Authorization` on OPTIONS, and set `Access-Control-Expose-Headers: ETag, X-Total-Count`
+on responses. Check that the browser can read both the tag on an item and
+the count on a page.

@@ -1,6 +1,7 @@
-FROM dart:3.9.4 AS build
+FROM dart:3.13.7 AS build
 WORKDIR /app
-COPY . .
+COPY pubspec.yaml ./
+COPY packages ./packages
 RUN dart pub get
 RUN dart compile exe packages/dddart_events_appsync/example/lambda.dart -o /bootstrap
 

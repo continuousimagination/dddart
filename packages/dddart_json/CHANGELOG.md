@@ -26,4 +26,8 @@ All notable changes to `dddart_json` will be documented in this file.
 
 ## Unreleased
 
+- A same-library private field that cannot be passed as a public named
+  argument now produces a generation diagnostic at the field. Use the
+  [reservation mapping](../../docs/quickstarts/reservation/README.md)
+  or a handwritten serializer.
 - Breaking: generate serializers for both concrete identity types in DomainEvent<A, E>; preserve custom event IDs through inherited generic fields and reject erased identity types.

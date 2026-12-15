@@ -13,11 +13,13 @@ part 'product.g.dart';
 /// Custom repository interface with domain-specific query methods.
 abstract interface class ProductRepository
     implements Repository<Product, UuidValue> {
-  /// Finds products by category.
-  Future<List<Product>> findByCategory(String category);
+  /// Reads one page of products by category, ordered by name and ID.
+  Future<List<Product>> findByCategory(String category,
+      {int skip = 0, int take = 20});
 
-  /// Finds products within a price range.
-  Future<List<Product>> findByPriceRange(double minPrice, double maxPrice);
+  /// Reads one page of products within an inclusive price range.
+  Future<List<Product>> findByPriceRange(double minPrice, double maxPrice,
+      {int skip = 0, int take = 20});
 }
 
 /// Product aggregate root representing a product in the system.
@@ -63,67 +65,30 @@ class ProductRestRepository extends ProductRestRepositoryBase {
   ProductRestRepository(super.connection);
 
   @override
-  Future<List<Product>> findByCategory(String category) async {
-    try {
-      final response = await _connection.executeRequest(
-        () => _connection.client.get(
-          Uri.parse('${_connection.baseUrl}$_resourcePath?category=$category'),
-        ),
-        operation: 'find products by category',
-      );
-
-      if (response.statusCode == 200) {
-        final jsonList = jsonDecode(response.body) as List<dynamic>;
-
-        // Use the generated library-private serializer helper.
-        return jsonList
-            .map((json) => _serializer.fromJson(json as Map<String, dynamic>))
-            .toList();
-      }
-
-      // Use the generated error mapper for consistent repository failures.
-      throw _mapHttpException(response.statusCode, response.body);
-    } catch (e) {
-      if (e is RepositoryException) rethrow;
-      throw RepositoryException(
-        'Failed to find products by category: $e',
-        type: RepositoryExceptionType.unknown,
-        cause: e,
-      );
-    }
-  }
+  Future<List<Product>> findByCategory(String category,
+          {int skip = 0, int take = 20}) =>
+      _page('category', category, skip, take);
 
   @override
-  Future<List<Product>> findByPriceRange(
-    double minPrice,
-    double maxPrice,
-  ) async {
-    try {
-      // Build query string with multiple parameters
-      final response = await _connection.executeRequest(
-        () => _connection.client.get(
-          Uri.parse(
-            '${_connection.baseUrl}$_resourcePath?minPrice=$minPrice&maxPrice=$maxPrice',
-          ),
-        ),
-        operation: 'find products by price range',
-      );
+  Future<List<Product>> findByPriceRange(double minPrice, double maxPrice,
+          {int skip = 0, int take = 20}) =>
+      _page('priceRange', '$minPrice,$maxPrice', skip, take);
 
-      if (response.statusCode == 200) {
-        final jsonList = jsonDecode(response.body) as List<dynamic>;
-        return jsonList
-            .map((json) => _serializer.fromJson(json as Map<String, dynamic>))
-            .toList();
-      }
-
+  Future<List<Product>> _page(
+      String filter, String value, int skip, int take) async {
+    // Encode the whole value. Spaces and '&' in a category remain data.
+    final uri = Uri.parse('${_connection.baseUrl}$_resourcePath').replace(
+      queryParameters: {filter: value, 'skip': '$skip', 'take': '$take'},
+    );
+    final response = await _connection.executeRequest(
+      () =>
+          _connection.client.get(uri, headers: {'Accept': 'application/json'}),
+      operation: 'find products by $filter',
+    );
+    if (response.statusCode != 200) {
       throw _mapHttpException(response.statusCode, response.body);
-    } catch (e) {
-      if (e is RepositoryException) rethrow;
-      throw RepositoryException(
-        'Failed to find products by price range: $e',
-        type: RepositoryExceptionType.unknown,
-        cause: e,
-      );
     }
+    final rows = jsonDecode(response.body) as List;
+    return rows.map((row) => _serializer.fromJson(row)).toList();
   }
 }

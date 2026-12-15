@@ -74,7 +74,7 @@ void main() {
 
   print('\n=== Type Conversion ===\n');
 
-  // Automatic type conversion from string values
+  // The same getters accept native YAML values and parse environment strings.
   final poolSize = config.getInt('database.connection.pool_size');
   print('Pool size (int): $poolSize');
 
@@ -102,22 +102,13 @@ void main() {
   // Single underscores in env vars become dots (hierarchy)
   print('Single underscore: MYAPP_DATABASE_HOST → database.host');
 
-  // Double underscores in env vars become single underscores (in key name)
-  print('Double underscore: MYAPP_SLACK_BOT__TOKEN → slack.bot_token');
+  // Double underscores preserve the underscore in a key name.
+  print('Double underscore: MYAPP_DATABASE_MAX__CONNECTIONS → '
+      'database.max_connections');
+  final maxConnections = config.getIntOrDefault('database.max_connections', 10);
+  print('Max connections: $maxConnections');
 
-  // Try accessing a key with underscore (if set in environment)
-  final botToken = config.getString('slack.bot_token');
-  if (botToken != null) {
-    print('Slack bot token found: ${botToken.substring(0, 10)}...');
-  } else {
-    print('To set a key with underscore, use double underscore:');
-    print('  export MYAPP_SLACK_BOT__TOKEN=xoxb-your-token');
-  }
-
-  // Mixed example
-  print('\nMixed: MYAPP_DATABASE_MAX__CONNECTIONS → database.max_connections');
-  final maxConnections = config.getInt('database.max_connections');
-  if (maxConnections != null) {
-    print('Max connections: $maxConnections');
-  }
+  // For credentials, report presence only. Even a token prefix can be sensitive.
+  final hasToken = config.getString('slack.bot_token')?.isNotEmpty ?? false;
+  print('Slack bot token configured: $hasToken');
 }

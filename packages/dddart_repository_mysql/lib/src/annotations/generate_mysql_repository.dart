@@ -27,7 +27,8 @@ class GenerateMysqlRepository {
 
   /// Custom repository interface to implement.
   ///
-  /// If specified, the generator will create an abstract base class
-  /// that implements this interface, allowing you to add custom methods.
+  /// An interface containing only CRUD and standard conditional methods
+  /// generates a concrete repository. If it adds methods, extend the generated
+  /// abstract base in the aggregate's library and implement those methods.
   final Type? implements;
 }

@@ -47,6 +47,14 @@ package listings with their sources. It also rejects copied dependency
 constraints and tool version instructions. For website routes and search, see
 [website checks](../../website/README.md#preview-and-test).
 
+## Create a standalone application
+
+From a checkout, `bash tool/documentation/validate.sh create reservation --output=../booking`
+copies all the application inputs into a new directory. It leaves service
+startup and execution to the reader. Both this command and the validator
+use the same source blocks and destinations. Use
+[dependencies.sh](dependencies.sh) for an [existing app](../../docs/GIT_INSTALLATION.md).
+
 ## Exercise a standalone application
 
 ```sh
@@ -70,7 +78,9 @@ temporary files. In Git mode the example uses its actual manifest and verifies
 the resolved lockfile revision. The
 [core example pubspec](../../docs/quickstarts/core/pubspec.yaml.txt) pins the
 shared Git revision; the check requires every standalone example to use it.
-Keep those Git entries aligned when updating the pin.
+Keep those Git entries aligned when updating the pin. CI exercises both
+sources for every workflow, including the three disposable database jobs.
+Run `dart test` in the documented commands for any workflow with test files.
 
 Start the disposable services described in the corresponding
 [quickstarts](../../docs/QUICKSTARTS.md) for service lanes. Plain `all` requires

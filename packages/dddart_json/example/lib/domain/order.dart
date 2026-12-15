@@ -43,17 +43,10 @@ class Order extends AggregateRoot<UuidValue> {
   Money get total {
     if (items.isEmpty) return Money.zero('USD');
 
-    final firstCurrency = items.first.unitPrice.currency;
-    var totalAmount = 0.0;
-
-    for (final item in items) {
-      if (item.unitPrice.currency != firstCurrency) {
-        throw StateError('All items must have the same currency');
-      }
-      totalAmount += item.totalPrice.amount;
-    }
-
-    return Money(amount: totalAmount, currency: firstCurrency);
+    return items.fold<Money>(
+      Money.zero(items.first.unitPrice.currency),
+      (sum, line) => sum + line.totalPrice,
+    );
   }
 
   /// Get the number of items in this order
@@ -87,7 +80,7 @@ class Order extends AggregateRoot<UuidValue> {
       notes: notes,
       id: id,
       createdAt: createdAt,
-      updatedAt: DateTime.now(),
+      updatedAt: updatedAt,
     );
   }
 
@@ -102,7 +95,7 @@ class Order extends AggregateRoot<UuidValue> {
       notes: newNotes,
       id: id,
       createdAt: createdAt,
-      updatedAt: DateTime.now(),
+      updatedAt: updatedAt,
     );
   }
 
@@ -117,22 +110,23 @@ class Order extends AggregateRoot<UuidValue> {
       notes: notes,
       id: id,
       createdAt: createdAt,
-      updatedAt: DateTime.now(),
+      updatedAt: updatedAt,
     );
   }
 
   /// Remove an item from the order by matching the item
   Order removeItem(OrderItem itemToRemove) {
+    final remaining = [...items]..remove(itemToRemove);
     return Order(
       customerId: customerId,
-      items: items.where((item) => item != itemToRemove).toList(),
+      items: remaining,
       shippingAddress: shippingAddress,
       billingAddress: billingAddress,
       status: status,
       notes: notes,
       id: id,
       createdAt: createdAt,
-      updatedAt: DateTime.now(),
+      updatedAt: updatedAt,
     );
   }
 

@@ -40,7 +40,9 @@ class HttpServer {
   /// Pass `['*']` to allow all origins, or specify exact origins like
   /// `['http://localhost:3000', 'https://example.com']`.
   ///
-  /// Must be called before [start].
+  /// Configure this before [start] or [buildHandler]. For conditional browser
+  /// requests, supply CORS middleware that permits `If-Match` and
+  /// `If-None-Match` and exposes `ETag` and `X-Total-Count`.
   void allowOrigins(List<String> origins) {
     _allowedOrigins.addAll(origins);
   }
@@ -76,8 +78,9 @@ class HttpServer {
   /// Starts the HTTP server
   ///
   /// Creates a shelf_router Router instance and registers routes for all
-  /// registered CrudResource instances. Then starts the shelf server on
-  /// the configured port.
+  /// registered CrudResource instances. Listens on every IPv4 interface on
+  /// the configured port. To serve only local clients, pass [buildHandler]
+  /// to `shelf_io.serve` with `InternetAddress.loopbackIPv4`.
   ///
   /// Throws [StateError] if the server is already running.
   Future<void> start() async {

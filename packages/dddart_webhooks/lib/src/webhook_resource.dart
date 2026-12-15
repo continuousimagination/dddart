@@ -9,6 +9,7 @@ import 'package:logging/logging.dart';
 import 'package:shelf/shelf.dart';
 
 final _log = Logger('WebhookResource');
+int _requestSequence = 0;
 
 /// HTTP resource for handling incoming webhooks.
 ///
@@ -32,11 +33,14 @@ final _log = Logger('WebhookResource');
 /// ## Error Handling
 ///
 /// - **Verification Failure**: Returns 401 Unauthorized
-/// - **Verifier Exception**: Returns a sanitized 500 Internal Server Error and
-///   logs the exception internally
+/// - **Verifier Exception**: Returns a sanitized 500 Internal Server Error
 /// - **Deserialization Failure**: Returns 400 Bad Request (or custom via
 ///   [onDeserializationError])
 /// - **Handler Exception**: Returns 500 Internal Server Error
+///
+/// Logs identify the processing step and an isolate-local request number.
+/// Verifier messages and thrown errors can contain private payloads, so the
+/// resource omits them from log records.
 ///
 /// ## Security Considerations
 ///
@@ -129,16 +133,23 @@ class WebhookResource<TPayload,
   /// - **400 Bad Request**: Deserialization failed (if no custom error handler)
   /// - **500 Internal Server Error**: Handler threw an exception
   Future<Response> handleRequest(Request request) async {
-    // 1. Read request body
-    final body = await request.readAsString();
+    // Generate the identifier locally. Even a header can contain private data.
+    final requestId = ++_requestSequence;
+    final String body;
+    try {
+      body = await request.readAsString();
+    } on FormatException {
+      _log.warning('Webhook request $requestId could not be decoded');
+      return _invalidPayload();
+    }
 
-    // 2. Verify signature
-    _log.fine('Verifying webhook signature for ${request.url.path}');
+    // Verify the exact body before parsing.
+    _log.fine('Verifying webhook request $requestId');
     late final TVerification verification;
     try {
       verification = await verifier.verify(request, body);
-    } catch (e, stackTrace) {
-      _log.severe('Webhook verifier threw exception', e, stackTrace);
+    } catch (_) {
+      _log.severe('Webhook request $requestId failed in the verifier');
 
       return Response(
         500,
@@ -151,9 +162,7 @@ class WebhookResource<TPayload,
     }
 
     if (!verification.isValid) {
-      _log.warning(
-        'Webhook signature verification failed: ${verification.errorMessage}',
-      );
+      _log.warning('Webhook request $requestId failed signature verification');
       return Response(
         401,
         body: jsonEncode({
@@ -164,42 +173,33 @@ class WebhookResource<TPayload,
       );
     }
 
-    _log.fine('Webhook signature verified successfully');
-
-    // 3. Deserialize payload
+    // Deserialize only verified payloads.
     TPayload payload;
     try {
       if (deserializer != null) {
-        _log.fine('Deserializing webhook payload');
+        _log.fine('Deserializing webhook request $requestId');
         payload = deserializer!(body);
       } else {
         // If no deserializer and TPayload is String, use raw body
         payload = body as TPayload;
       }
-    } catch (e, stackTrace) {
-      _log.warning('Webhook deserialization failed', e, stackTrace);
+    } catch (e) {
+      _log.warning('Webhook request $requestId failed deserialization');
 
       // Handle deserialization error
       if (onDeserializationError != null) {
         return onDeserializationError!(body, e);
       }
 
-      return Response(
-        400,
-        body: jsonEncode({
-          'error': 'Deserialization failed',
-          'message': 'Invalid webhook payload',
-        }),
-        headers: {'Content-Type': 'application/json'},
-      );
+      return _invalidPayload();
     }
 
-    // 4. Invoke handler
+    // Invoke the application handler.
     try {
-      _log.fine('Invoking webhook handler');
+      _log.fine('Handling webhook request $requestId');
       return await handler(payload, verification);
-    } catch (e, stackTrace) {
-      _log.severe('Webhook handler threw exception', e, stackTrace);
+    } catch (_) {
+      _log.severe('Webhook request $requestId failed in the handler');
 
       return Response(
         500,
@@ -211,4 +211,13 @@ class WebhookResource<TPayload,
       );
     }
   }
+
+  Response _invalidPayload() => Response(
+        400,
+        body: jsonEncode({
+          'error': 'Deserialization failed',
+          'message': 'Invalid webhook payload',
+        }),
+        headers: {'Content-Type': 'application/json'},
+      );
 }
