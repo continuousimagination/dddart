@@ -35,7 +35,7 @@ the Markdown file's directory when building the site.
 
 Register a new document in the [documentation inventory](../tool/documentation/surfaces.json).
 Current Markdown documents get a page and a full-text search entry. The
-[navigation map](src/lib/navigation.json) groups the 13 sidebar links and sets
+[navigation map](src/lib/navigation.json) groups the sidebar links and sets
 their labels and reading order. Each link uses an existing documentation URL.
 Document URLs follow the repository paths, with
 [explicit routes](src/lib/route-overrides.json) for established shorter URLs.
@@ -44,13 +44,20 @@ how to include and check runnable examples.
 
 ## Browse example source
 
+The [reservation walkthrough](../docs/quickstarts/reservation/README.md)
+connects the tested model to generated JSON, SQLite and an HTTP command.
+Each standalone guide offers a ZIP download of its application. The
+[download check](scripts/check-downloads.mjs) compares the extracted files
+with the same snippets and manifests that the documentation tests use.
+
 Each tracked, handwritten Dart file in a package example project gets a source
 page and a search entry. Follow a filename from an example README, then click
 an import or part directive to read another published file. The project file
 list also includes supporting files that have no incoming imports. Entrypoint
-descriptions on the source pages and in search come from the **What it shows**
-cell in the package example README. Edit that cell to update all three views.
-The [example inventory](../tool/validation/inventory.json) supplies the run modes.
+descriptions on the source pages and in search come from the third column
+in the package example README. Edit that cell to update all three views.
+The [example inventory](../tool/validation/inventory.json) determines which
+programs CI runs. The second table column tells readers what they need.
 Example project pubspecs also open on the site. The
 [quickstart workflows](../docs/quickstarts/workflows.json) supply each quickstart's
 application files and filenames, so a link to a `pubspec.yaml.txt` template opens

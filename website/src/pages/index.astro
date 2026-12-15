@@ -8,10 +8,10 @@ import { readQuickstart } from '../lib/example-files';
 const examples = [
   { id: 'order', title: 'Place an order', file: 'main.dart', guide: 'getting-started', link: 'Run the order example', code: readQuickstart('docs/quickstarts/core/bin/main.dart') },
   { id: 'repository', title: 'Store a note', file: 'repository.dart', guide: 'repositories', link: 'Run the repository example', code: readQuickstart('docs/quickstarts/core/bin/repository.dart') },
-  { id: 'service', title: 'Confirm a reservation', file: 'contracts.dart', guide: 'contracts', link: 'Run the service example', code: readQuickstart('docs/quickstarts/core/bin/contracts.dart') },
+  { id: 'reservation', title: 'Confirm a reservation', file: 'lib/reservation.dart', guide: 'reservation', link: 'Build the reservation app', code: readQuickstart('docs/quickstarts/reservation/lib/reservation.dart') },
 ];
 const guides = [
-  { slug: 'modeling', title: 'Model a business rule', text: 'Give a reservation a valid seat count and control when it can be confirmed.' },
+  { slug: 'reservation', title: 'Confirm a reservation once', text: 'Test the rule, save the booking in SQLite and send an HTTP request. See how the app handles a second attempt.' },
   { slug: 'repositories', title: 'Keep data between runs', text: 'Move from an in-memory repository to a database that fits your app.' },
   { slug: 'http', title: 'Expose a model over HTTP', text: 'Serve a public resource and choose which operations require a signed-in caller.' },
 ];
@@ -21,9 +21,9 @@ const guides = [
     <section class="hero">
       <div class="hero-inner">
         <div>
-          <h1>Domain-driven design<br /><span>in Dart.</span></h1>
+          <h1>Domain-driven<br />design <span>in Dart.</span></h1>
           <p class="hero-description">An order can be placed once. Where does that rule belong?</p>
-          <p class="hero-detail">Put it in the order itself. In your first DDDart program, you’ll place an order, save it in memory, and listen for the event it raises. All you need is Dart.</p>
+          <p class="hero-detail">Put it in the order itself. In your first DDDart program, you’ll place an order, save it in memory, and listen for the event it raises. Start with Dart, Git and a network connection.</p>
           <div class="button-row">
             <a class="button button-lime" href={doc('getting-started')}>Build your first model <span aria-hidden="true">↗</span></a>
             <a class="text-link" href={doc('philosophy')}>Why model the domain?</a>
@@ -53,7 +53,7 @@ const guides = [
           <a href={doc(guide.slug)}><h3>{guide.title} <span aria-hidden="true">↗</span></h3><p>{guide.text}</p></a>
         ))}
       </div>
-      <p class="catalog-link">Working with a particular adapter? <a href={doc('packages')}>Find its guide</a>.</p>
+      <p class="catalog-link"><a href={doc('examples')}>Browse all examples</a> or <a href={doc('packages')}>choose a package</a>.</p>
     </section>
   </main>
 </Base>

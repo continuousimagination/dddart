@@ -9,6 +9,10 @@
       "label": "Build your first model"
     },
     {
+      "slug": "reservation",
+      "label": "Confirm a reservation once"
+    },
+    {
       "slug": "reference/git_installation",
       "label": "Add DDDart to an existing app"
     }

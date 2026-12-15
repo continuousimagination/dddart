@@ -59,6 +59,10 @@ const packageFiles = git('ls-files', '-z', '--', 'packages/*/example/*.dart', 'p
 const quickstartFiles = quickstarts.workflows.flatMap(workflow => {
   const route = 'quickstarts/' + workflow.name;
   const projectPath = 'docs/' + route;
+  const manifest = readFileSync(join(repositoryRoot, projectPath, 'pubspec.yaml.txt'), 'utf8');
+  const packageName = /^name:\s*([a-z0-9_]+)\s*$/m.exec(manifest)?.[1];
+  if (!packageName || packageLibraries.has(packageName)) throw new Error(`Invalid or duplicate package name in ${projectPath}`);
+  packageLibraries.set(packageName, projectPath + '/lib');
   const projectLabel = workflow.name.replaceAll('_', ' ') + ' quickstart';
   return workflow.files.map(({ source, destination }) => exampleFile({
     source: projectPath + '/' + source, name: destination, projectPath, projectLabel, route,

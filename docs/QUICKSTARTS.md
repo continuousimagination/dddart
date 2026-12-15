@@ -1,5 +1,9 @@
 # DDDart examples
 
+Start with a small Dart app or follow a reservation from its first domain
+test to a working HTTP endpoint. The examples below include setup commands,
+expected results and instructions for running with a local database.
+
 - **New application** — Create a fresh directory outside DDDart and use the
   chosen guide’s `pubspec.yaml` template. Start with [core](quickstarts/core/README.md).
 - **Existing application** — [Add Git dependencies](GIT_INSTALLATION.md) to

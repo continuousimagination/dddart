@@ -69,7 +69,7 @@ tabs.forEach((tab, index) => {
   });
 });
 
-type SearchEntry = { title: string; description: string; section: string; url: string; text: string };
+type SearchEntry = { title: string; heading?: string; description: string; section: string; url: string; text: string };
 const dialog = document.querySelector<HTMLDialogElement>('.search-dialog')!;
 const input = document.querySelector<HTMLInputElement>('#docs-search')!;
 const results = document.querySelector<HTMLUListElement>('.search-results')!;
@@ -84,17 +84,29 @@ function search() {
   results.replaceChildren(); selected = -1;
   if (!words.length) { status.textContent = 'Type to search the documentation.'; return; }
   const matches = index.map(entry => {
-    const title = entry.title.toLowerCase();
+    const title = `${entry.title} ${entry.heading ?? ''}`.toLowerCase();
     const summary = `${entry.description} ${entry.section}`.toLowerCase();
     const text = (entry.text ?? '').toLowerCase();
-    return { entry, score: words.every(word => `${title} ${summary} ${text}`.includes(word)) ? words.reduce((sum, word) => sum + (title.includes(word) ? 10 : 0) + (summary.includes(word) ? 4 : 0) + 1, 0) : 0 };
-  }).filter(match => match.score > 0).sort((a, b) => b.score - a.score).slice(0, 8);
-  status.textContent = matches.length ? `${matches.length} matching ${matches.length === 1 ? 'page' : 'pages'}` : 'No matches. Try “repository”, “events”, or “install”.';
-  matches.forEach(({ entry }) => {
+    // A task query should find the walkthrough before files named after the model.
+    let score = 0;
+    for (const word of words) {
+      if (title.includes(word)) score += entry.heading ? 20 : 10;
+      else if (summary.includes(word)) score += 4;
+      else if (text.includes(word)) score += 1;
+      else return { entry, score: 0 };
+    }
+    return { entry, score };
+  }).filter(match => match.score > 0).sort((a, b) => b.score - a.score);
+  status.textContent = matches.length > 8 ? `Showing 8 of ${matches.length} matching pages`
+    : matches.length ? `${matches.length} matching ${matches.length === 1 ? 'page' : 'pages'}`
+    : 'No matches. Try “repository”, “events”, or “install”.';
+  matches.slice(0, 8).forEach(({ entry }) => {
     const li = document.createElement('li'); const a = document.createElement('a');
     const title = document.createElement('strong'); const description = document.createElement('span');
     a.href = entry.url; title.textContent = entry.title; description.textContent = entry.description;
-    a.append(title, description); li.append(a); results.append(li);
+    const section = document.createElement('small');
+    section.textContent = entry.section;
+    a.append(section, title, description); li.append(a); results.append(li);
   });
 }
 
@@ -137,7 +149,10 @@ input.addEventListener('keydown', event => {
   }
   if (!['ArrowDown', 'ArrowUp'].includes(event.key) || !links.length) return;
   event.preventDefault();
-  selected = (selected + (event.key === 'ArrowDown' ? 1 : -1) + links.length) % links.length;
+  selected = event.key === 'ArrowDown' ? (selected + 1) % links.length
+    : selected <= 0 ? links.length - 1 : selected - 1;
+  const active = links[selected];
+  status.textContent = `${selected + 1} of ${links.length} · ${active.querySelector('strong')?.textContent} · ${active.querySelector('small')?.textContent}`;
   links.forEach((link, i) => { link.dataset.selected = String(i === selected); });
   links[selected].scrollIntoView({ block: 'nearest' });
 });

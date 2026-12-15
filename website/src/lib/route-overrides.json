@@ -11,6 +11,7 @@
   "docs/quickstarts/configuration/README.md": "configuration",
   "docs/quickstarts/core/README.md": "getting-started",
   "docs/quickstarts/json/README.md": "serialization",
+  "docs/quickstarts/reservation/README.md": "reservation",
   "docs/quickstarts/rest/README.md": "http",
   "packages/dddart_webhooks/README.md": "integrations"
 }

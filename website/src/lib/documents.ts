@@ -15,7 +15,6 @@ export async function readDocument(entry: CollectionEntry<'docs'>) {
 
 export async function readExampleListings() {
   const descriptions = new Map<string, string>();
-  const modes: Record<string, string> = { run: 'Local run', compile: 'Configured integration', service: 'Local database' };
   for (const project of packageExamples) {
     const source = project.path + '/README.md';
     const guide = await getEntry('docs', source);
@@ -25,8 +24,8 @@ export async function readExampleListings() {
     for (const entry of project.entrypoints) {
       const url = exampleUrl(project.path + '/' + entry.path)!;
       const row = programs[url];
-      if (!row?.description || row.mode !== modes[entry.action]) {
-        throw new Error(`${source}: expected a description and "${modes[entry.action]}" for ${entry.path}`);
+      if (!row?.description || !row.requirements) {
+        throw new Error(`${source}: expected prerequisites and an outcome for ${entry.path}`);
       }
       descriptions.set(url, row.description);
     }

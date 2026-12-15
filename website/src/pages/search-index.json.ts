@@ -9,7 +9,7 @@ export async function GET() {
   const index = await Promise.all(entries.map(async entry => {
     const { title, description, section, slug } = await readDocument(entry);
     const label = guides.find(guide => guide.slug === slug)?.label ?? title;
-    return { title: label, description, section, url: doc(slug), text: entry.body };
+    return { title: label, heading: title, description, section, url: doc(slug), text: entry.body };
   }));
   const sources = (await readExampleListings()).map(file => ({
     title: file.name, description: file.description, section: file.projectLabel,

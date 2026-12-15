@@ -5,7 +5,7 @@ import Base from '../../layouts/Base.astro';
 import { readExampleListings } from '../../lib/documents';
 import { exampleFiles, importedExample, readExample, sourceLink } from '../../lib/example-files';
 import { publishedRoutes } from '../../lib/repository-docs';
-import { doc } from '../../lib/site';
+import { base, doc } from '../../lib/site';
 
 export async function getStaticPaths() {
   return (await readExampleListings()).map(file => ({ params: { slug: file.slug }, props: { file } }));
@@ -13,6 +13,7 @@ export async function getStaticPaths() {
 
 const { file } = Astro.props;
 const guide = publishedRoutes.get(file.projectPath + '/README.md')!;
+const quickstart = file.projectPath.startsWith('docs/quickstarts/') && file.projectPath.split('/')[2];
 const siblings = exampleFiles.filter(sibling => sibling.projectPath === file.projectPath);
 const transformers: ComponentProps<typeof Code>['transformers'] = [{
   preprocess(code) {
@@ -40,9 +41,10 @@ const transformers: ComponentProps<typeof Code>['transformers'] = [{
     <h1>{file.name}</h1>
     <p>{file.description}</p>
     <details>
-      <summary>Browse files in this example project ({siblings.length})</summary>
+      <summary>Browse project files ({siblings.length})</summary>
       <ul>{siblings.map(item => <li><a href={item.url} aria-current={item.source === file.source ? 'page' : undefined}>{item.name}</a></li>)}</ul>
     </details>
+    {quickstart && <a class="app-link" href={`${base}downloads/${quickstart}.zip`} download>Download the complete app (.zip)</a>}
     <Code code={readExample(file)} lang={file.language} theme="github-dark" transformers={file.language === 'dart' ? transformers : []} />
     <div class="doc-edit"><a href={sourceLink(file)}>View source on GitHub ↗</a></div>
   </main>
@@ -51,5 +53,6 @@ const transformers: ComponentProps<typeof Code>['transformers'] = [{
   .example-source { max-width: 68rem; margin: auto; padding: 3rem clamp(1.25rem, 5vw, 4rem); }
   .example-source h1 { margin-top: 1rem; }
   .example-source summary { cursor: pointer; }
+  .app-link { display: inline-block; margin-top: .75rem; font-size: .9rem; }
   .example-source :global(pre a) { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 </style>

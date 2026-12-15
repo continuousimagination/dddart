@@ -23,8 +23,12 @@ const pages = new Map(tracked.map(source => {
   return [source, `/dddart/examples/${slug}/`];
 }));
 for (const workflow of workflows) {
+  const path = `quickstarts/${workflow.name}/`;
+  const manifest = readFileSync(new URL('docs/' + path + 'pubspec.yaml.txt', root), 'utf8');
+  const packageName = manifest.split('\n').find(line => line.startsWith('name:'))?.slice(5).trim();
+  assert.ok(packageName, `Missing name in ${path}`);
+  libraries.set(packageName, 'docs/' + path + 'lib');
   for (const { source, destination } of workflow.files) {
-    const path = `quickstarts/${workflow.name}/`;
     pages.set('docs/' + path + source, '/dddart/examples/' + path + destination.replace(/\.dart$/, '') + '/');
   }
 }
@@ -84,9 +88,10 @@ for (const [source, url] of pages) {
   }
 }
 
-for (const [panel, file] of Object.entries({ order: 'main', repository: 'repository', service: 'contracts' })) {
+const panels = { order: 'core/bin/main', repository: 'core/bin/repository', reservation: 'reservation/lib/reservation' };
+for (const [panel, file] of Object.entries(panels)) {
   const code = xpath('/dddart/', `string(//*[@id="panel-${panel}"]//pre/code)`);
-  assert.equal(code.trimEnd(), snippets[`docs/quickstarts/core/bin/${file}.dart`].text.trimEnd(), `Homepage ${panel} tab`);
+  assert.equal(code.trimEnd(), snippets[`docs/quickstarts/${file}.dart`].text.trimEnd(), `Homepage ${panel} tab`);
 }
 
 function guideUrl(projectPath) {
@@ -103,6 +108,11 @@ for (const workflow of workflows) {
   const pubspec = workflow.files.find(file => file.destination === 'pubspec.yaml');
   const guide = guideUrl(projectPath);
   checkPubspecLink(hrefs(guide, '//article//a/@href'), guide, projectPath + '/' + pubspec.source);
+  const links = hrefs(guide, '//main//a/@href');
+  assert.ok(links.includes(`/dddart/downloads/${workflow.name}.zip`), `Missing app download in ${guide}`);
+  for (const { source } of workflow.files) {
+    assert.ok(links.includes(pages.get(projectPath + '/' + source)), `Missing file ${source} in ${guide}`);
+  }
 }
 for (const project of projects) {
   const guide = guideUrl(project.path);

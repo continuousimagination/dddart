@@ -37,7 +37,7 @@ const repositoryMarkdown = {
         const programs = ctx.data.astro.frontmatter.programs ??= {};
         if (Object.hasOwn(programs, url)) throw new Error(`Duplicate example row: ${url}`);
         const cellText = cell => ctx.textContent(cell).replace(/\s+/g, ' ').trim();
-        programs[url] = { mode: cellText(cells[1]), description: cellText(cells[2]) };
+        programs[url] = { requirements: cellText(cells[1]), description: cellText(cells[2]) };
       }
     },
   },
