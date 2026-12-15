@@ -20,6 +20,9 @@ class AggregateEventWatch {
   bool _closed = false;
 
   /// Events from this logical aggregate only, including retained recovery.
+  ///
+  /// Subscribe immediately after opening the watch, before awaiting [ready].
+  /// This broadcast stream does not buffer recovery for late listeners.
   Stream<DomainEvent<Identity, Identity>> get events => _events.stream;
 
   /// Access revocation, explicit resync requirements and lifecycle transitions.
@@ -29,10 +32,13 @@ class AggregateEventWatch {
   EventWatchStatus get status =>
       _closed ? EventWatchStatus.closed : _state.status;
 
-  /// Completes after initial resolution/recovery, including an explicit denial.
+  /// Completes after the first bounded sync or an explicit denial. Check [status].
+  /// More recovery pages may follow. Listener completion is independent.
   Future<void> get ready => _state.ready.future;
 
-  /// Save this opaque token to resume this particular logical aggregate later.
+  /// Transport progress for this logical aggregate. This opaque token can
+  /// advance to the end of a page before the first event handler completes.
+  /// Persist it only with application state covering that progress.
   String? get checkpoint => _state.checkpoint;
 
   /// Releases this lease; other leases/watches continue independently.

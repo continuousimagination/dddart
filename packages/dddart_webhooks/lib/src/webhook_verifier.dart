@@ -10,8 +10,8 @@ import 'package:shelf/shelf.dart';
 ///
 /// The generic type parameter [T] specifies the type of verification result
 /// returned by this verifier. This allows provider-specific verifiers to
-/// return results with additional metadata beyond the base [isValid] and
-/// [errorMessage] properties.
+/// add metadata to [WebhookVerificationResult.isValid] and
+/// [WebhookVerificationResult.errorMessage].
 ///
 /// ## Creating a Custom Verifier
 ///

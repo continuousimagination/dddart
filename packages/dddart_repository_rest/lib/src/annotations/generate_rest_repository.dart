@@ -7,19 +7,19 @@
 ///
 /// The [resourcePath] parameter specifies the URL path segment for the
 /// aggregate type. If omitted, the path is generated from the class name
-/// by converting to lowercase and pluralizing (e.g., User → users,
-/// OrderItem → order-items).
+/// by converting to kebab case and pluralizing (User → `/users`,
+/// OrderItem → `/order-items`).
 ///
 /// ## Custom Interfaces
 ///
 /// The [implements] parameter allows you to specify a custom repository
-/// interface with domain-specific query methods. When provided, the
-/// generator creates an abstract base class that you must extend.
+/// interface. The generator produces a concrete class for CRUD alone.
+/// Extra methods require a subclass of the generated abstract base.
 class GenerateRestRepository {
   /// Creates a REST repository generation annotation.
   ///
   /// [resourcePath] - Optional REST API resource path (e.g., '/users').
-  /// If null, generates from class name (User → 'users').
+  /// If null, generates from class name (User → `/users`).
   ///
   /// [implements] - Optional custom repository interface to implement.
   /// If provided with custom methods, generates abstract base class.
@@ -33,13 +33,13 @@ class GenerateRestRepository {
   ///
   /// If null, the path is generated from the class name by converting
   /// to lowercase and pluralizing. For example:
-  /// - User → 'users'
-  /// - OrderItem → 'order-items'
+  /// - User → `/users`
+  /// - OrderItem → `/order-items`
   final String? resourcePath;
 
   /// Optional custom repository interface to implement.
   ///
-  /// If provided with methods beyond base Repository<T, UuidValue>, generates an
+  /// If provided with methods beyond base `Repository<T, I>`, generates an
   /// abstract base class requiring custom method implementation.
   ///
   /// If null or only has base methods, generates a concrete repository

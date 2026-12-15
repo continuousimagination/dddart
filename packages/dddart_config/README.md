@@ -24,8 +24,9 @@ higher maps cannot bring back lower descendants hidden by that replacement.
 
 `lookup` and `contains` distinguish absence from explicit null. Nullable getters
 return null for either. Required getters report absence as MissingConfigException
-and explicit null/wrong type as TypeConversionException. Default getters follow
-their documented API behavior. Configuration values and returned collections are
+and explicit null/wrong type as TypeConversionException. Default getters use
+the fallback for absence or null. A wrong type still raises a conversion error.
+Configuration values and returned collections are
 deeply immutable plain Dart values, preserving list order and native scalar types.
 
 Use `getMap`/`getRequiredMap` for subtrees and `getList`/`getRequiredList` for actual
@@ -37,7 +38,7 @@ lists. It does not replace structural map access.
 ## Environment naming and conversion
 
 With prefix `MYAPP`, `MYAPP_DATABASE_HOST` maps to `database.host` and
-`MYAPP_SLACK_BOT__TOKEN` maps to `slack.bot_token`. A single underscore separates
+`MYAPP_DATABASE_MAX__CONNECTIONS` maps to `database.max_connections`. A single underscore separates
 path components; double underscores preserve an underscore inside a component.
 Values remain strings: commas or JSON text do not create a collection. Put lists
 and maps in YAML or a structural provider.
@@ -55,12 +56,20 @@ fail with path context.
 `ConfigRequirement` declares the path, type, requiredness and optional validator.
 Run `validate` before starting the application. Errors report paths/types while
 omitting configuration values and callback exception text. Do not log secrets in
-custom validation code. The [validation sample](example/validation_example.dart)
-shows complete success and failure cases.
+custom validation code. When displaying a section, select only known,
+non-sensitive fields. New keys such as a database password can appear through
+environment overrides. The [validation sample](example/validation_example.dart)
+shows both success and failure without printing setting values.
 
-Await `Configuration.reload()` to reload its providers. The
-[reload example](example/reload_example.dart) exercises this lifecycle. Implement
-`ConfigProvider.lookup` and `reload` for custom providers; `lookup('')` must expose
+Await `Configuration.reload()` to refresh providers in order. If a later
+provider fails, earlier changes can already be visible. Keep a separate
+immutable snapshot for the running service. Validate the candidate settings
+and replace the active snapshot only after the entire refresh succeeds.
+The [reload example](example/reload_example.dart) rejects a partial update
+and an invalid port, then applies a valid update.
+
+Implement `ConfigProvider.lookup` and `reload` for custom providers.
+`lookup('')` must expose
 the whole root tree so merging and ancestor masking are consistent. The base
 provides scalar convenience access. See the
-[standalone provider example](../../docs/quickstarts/configuration/bin/provider.dart).
+[standalone provider example](../../docs/quickstarts/configuration/README.md#supply-a-custom-provider).

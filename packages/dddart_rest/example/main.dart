@@ -1,5 +1,8 @@
 import 'package:dddart/dddart.dart';
 import 'package:dddart_rest/dddart_rest.dart';
+import 'package:shelf/shelf.dart';
+
+import 'lib/demo_server.dart';
 import 'lib/models/user.dart';
 import 'lib/models/address.dart';
 import 'lib/models/profile.dart';
@@ -18,9 +21,7 @@ import 'lib/exceptions/user_exceptions.dart';
 /// - Registering custom query handlers
 /// - Registering custom exception handlers
 /// - Configuring pagination
-void main() async {
-  print('Starting HTTP CRUD API Example...\n');
-
+Future<Handler> buildUserExample() async {
   // Create repository with some sample data
   final repository = InMemoryUserRepository();
   await _seedSampleData(repository);
@@ -52,15 +53,18 @@ void main() async {
     ),
   );
 
-  // Start server
-  await server.start();
+  return server.buildHandler();
+}
 
-  print('Server running on http://localhost:8080');
+Future<void> main() async {
+  await serveDemo(await buildUserExample());
+
+  print('Server running on $demoOrigin');
   print('\nAvailable endpoints:');
   print('  GET    /users           - List a user page');
   print('  GET    /users/:id       - Get user by ID');
   print('  GET    /users?firstName=John - Filter by first name');
-  print('  GET    /users?email=john@example.com - Filter by email');
+  print('  GET    /users?email=john.doe@example.com - Filter by email');
   print('  POST   /users           - Create new user');
   print('  PUT    /users/:id       - Update user');
   print('  DELETE /users/:id       - Delete user');
@@ -69,42 +73,8 @@ void main() async {
   print('\nPress Ctrl+C to stop the server');
 }
 
-/// Seeds the repository with sample data for demonstration
-///
-/// SAMPLE DATA SEEDING:
-/// This function populates the repository with test data so you can immediately
-/// try out the API without having to create users first.
-///
-/// DATA DESIGN:
-/// The sample data is designed to demonstrate various features:
-///
-/// 1. QUERY HANDLER TESTING:
-///    - Two users named "John" (Doe and Anderson) to test firstName filter
-///    - Each user has unique email to test email filter
-///    - GET /users?firstName=John should return 2 users
-///    - GET /users?email=john.doe@example.com should return 1 user
-///
-/// 2. AGGREGATE STRUCTURE:
-///    - All users have Address (required value object)
-///    - Some users have Profile (optional child entity)
-///    - Bob and John Anderson have no profile to show optional fields work
-///
-/// 3. PAGINATION TESTING:
-///    - 5 users total allows testing pagination
-///    - Default take=10 returns the five seeded users
-///    - GET /users?skip=2&take=2 returns users 3-4
-///    - GET /users?skip=10 returns empty array
-///
-/// 4. VARIED DATA:
-///    - Different cities/states for realistic data
-///    - Different bio lengths and content
-///    - Mix of users with and without profiles
-///
-/// PRODUCTION CONSIDERATIONS:
-/// - In production, use database migrations or seed scripts
-/// - Don't seed data in application startup
-/// - Use environment variables to control seeding (dev vs prod)
-/// - Consider using factories or builders for test data
+/// Two Johns let readers compare a page length with the number of matches.
+/// Only three users have profiles, so both JSON shapes appear in the response.
 Future<void> _seedSampleData(Repository<User, UuidValue> repository) async {
   final users = [
     // User 1: John Doe - has profile, used for firstName query testing

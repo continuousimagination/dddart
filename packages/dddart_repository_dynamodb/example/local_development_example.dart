@@ -19,7 +19,7 @@ import 'lib/domain/product.dart';
 ///
 /// To start DynamoDB Local:
 /// ```bash
-/// docker run -p 8000:8000 amazon/dynamodb-local
+/// docker run --rm -p 127.0.0.1:8000:8000 amazon/dynamodb-local
 /// ```
 Future<void> main() async {
   print('=== Local Development Example ===\n');
@@ -27,19 +27,10 @@ Future<void> main() async {
   // Step 1: Create connection using local factory
   print('1. Creating DynamoDB Local connection...');
   final connection = DynamoConnection.local();
-  print('   ✓ Connected to DynamoDB Local (localhost:8000)\n');
+  print('   ✓ Configured DynamoDB Local (localhost:8000)\n');
 
   // Alternative: Custom port
   // final connection = DynamoConnection.local(port: 8001);
-
-  // Alternative: Full configuration for AWS
-  // final connection = DynamoConnection(
-  //   region: 'us-east-1',
-  //   credentials: AwsClientCredentials(
-  //     accessKey: 'YOUR_ACCESS_KEY',
-  //     secretKey: 'YOUR_SECRET_KEY',
-  //   ),
-  // );
 
   try {
     // Step 2: Create repository
@@ -80,6 +71,9 @@ Future<void> main() async {
     print('   ✓ Product saved');
 
     final retrieved = await productRepo.getById(product.id);
+    if (retrieved.name != product.name || retrieved.price != product.price) {
+      throw StateError('The saved product did not round-trip');
+    }
     print('   ✓ Product retrieved: ${retrieved.name}');
 
     await productRepo.deleteById(product.id);

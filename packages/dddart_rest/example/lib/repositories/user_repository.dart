@@ -1,5 +1,6 @@
 import 'package:dddart/dddart.dart';
 
+import '../exceptions/user_exceptions.dart';
 import '../models/user.dart';
 
 /// One page returned by the example's explicit user read operations.
@@ -37,6 +38,22 @@ final class InMemoryUserRepository extends InMemoryRepository<User, UuidValue>
           ],
         );
 
+  // Keep the example's format rule deliberately small. A persistent adapter
+  // would also enforce uniqueness with an index in the database.
+  @override
+  Future<void> save(User aggregate) async {
+    final email = aggregate.email;
+    if (!RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(email)) {
+      throw const InvalidEmailException();
+    }
+    if (getAllSync().any((other) =>
+        other.id != aggregate.id &&
+        other.email.toLowerCase() == email.toLowerCase())) {
+      throw const DuplicateEmailException();
+    }
+    await super.save(aggregate);
+  }
+
   @override
   Future<UserPage> list({required int skip, required int take}) async {
     return _page(getAllSync(), skip: skip, take: take);
@@ -71,7 +88,8 @@ final class InMemoryUserRepository extends InMemoryRepository<User, UuidValue>
     required int skip,
     required int take,
   }) {
-    final matches = matchingUsers.toList(growable: false);
+    final matches = matchingUsers.toList(growable: false)
+      ..sort((a, b) => a.email.compareTo(b.email));
     return UserPage(
       List.unmodifiable(matches.skip(skip).take(take)),
       totalCount: matches.length,

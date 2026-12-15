@@ -1,12 +1,14 @@
 /// Platform-owned persistence for OAuth credentials.
 ///
-/// Providers own refresh and token parsing. Consumers decide which credential
-/// fields may persist, such as refresh-only tab storage in browser clients.
+/// The Cognito provider restores a complete record. Preserve the strings
+/// `access_token`, `id_token`, `refresh_token` and `expires_at` (ISO 8601).
+/// A refresh token alone cannot restore a session. Return null after logout.
+/// Choose private storage appropriate to the platform and session lifetime.
 abstract class OAuthCredentialStore {
   /// Loads retained fields, or null when signed out.
   Future<Map<String, dynamic>?> load();
 
-  /// Persists the fields this platform permits retaining.
+  /// Saves the complete record for the next [load].
   Future<void> save(Map<String, dynamic> credentials);
 
   /// Removes retained credentials.

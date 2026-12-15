@@ -109,6 +109,14 @@ Future<void> main() async {
     // Step 5: Use custom query method - findByCustomerName
     print('5. Finding orders by customer name (custom method)...');
     final aliceOrders = await orderRepo.findByCustomerName('Alice Johnson');
+    final first = await orderRepo.findByCustomerName('Alice Johnson', limit: 1);
+    if (aliceOrders.length != 2 ||
+        first.single.id != aliceOrders.first.id ||
+        !aliceOrders.contains(orders[0]) ||
+        !aliceOrders.contains(orders[2])) {
+      throw StateError(
+          'Expected two orders for Alice and a stable first order');
+    }
     print('   ✓ Found ${aliceOrders.length} orders for Alice Johnson:');
     for (final order in aliceOrders) {
       print('     - Order ${order.id}: '
@@ -121,6 +129,12 @@ Future<void> main() async {
     // Step 6: Use custom query method - findByMinimumAmount
     print('6. Finding orders with minimum amount (custom method)...');
     final highValueOrders = await orderRepo.findByMinimumAmount(200);
+    if (highValueOrders.length != 2 ||
+        highValueOrders.any((order) => order.totalAmount.amount < 200) ||
+        !highValueOrders.contains(orders[0]) ||
+        !highValueOrders.contains(orders[2])) {
+      throw StateError('Expected only the laptop and monitor orders');
+    }
     print('   ✓ Found ${highValueOrders.length} orders >= \$200.00:');
     for (final order in highValueOrders) {
       print('     - ${order.customerName}: '

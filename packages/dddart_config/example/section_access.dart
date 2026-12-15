@@ -23,37 +23,34 @@ void main() {
 
   print('=== Configuration Section Access ===\n');
 
-  // Get entire database configuration section
+  // Any section can contain extra credentials from the environment.
+  // Display only fields that this application treats as public.
   print('1. Database Configuration Section:');
   final dbConfig = config.getSection('database');
   print('   Keys in database section:');
-  for (final entry in dbConfig.entries) {
-    print('   - ${entry.key}: ${entry.value}');
-  }
+  _showFields(dbConfig, const ['host', 'port', 'name', 'connection.timeout']);
 
   // Get nested section
   print('\n2. Database Connection Section:');
   final connectionConfig = config.getSection('database.connection');
   print('   Keys in database.connection section:');
-  for (final entry in connectionConfig.entries) {
-    print('   - ${entry.key}: ${entry.value}');
-  }
+  _showFields(connectionConfig, const ['timeout', 'pool_size', 'ssl_enabled']);
 
   // Get logging configuration section
   print('\n3. Logging Configuration Section:');
   final loggingConfig = config.getSection('logging');
   print('   Keys in logging section:');
-  for (final entry in loggingConfig.entries) {
-    print('   - ${entry.key}: ${entry.value}');
-  }
+  _showFields(loggingConfig, const ['level', 'console.enabled']);
 
   // Get API endpoints section
   print('\n4. API Endpoints Section:');
-  final apiEndpoints = config.getSection('api.endpoints');
+  final endpoints = config.getSection('api.endpoints');
+  final apiEndpoints = {
+    for (final name in ['users', 'orders', 'products'])
+      if (endpoints.containsKey(name)) name: endpoints[name]!,
+  };
   print('   Available endpoints:');
-  for (final entry in apiEndpoints.entries) {
-    print('   - ${entry.key}: ${entry.value}');
-  }
+  _showFields(apiEndpoints, apiEndpoints.keys);
 
   print('\n=== Building Connection Strings ===\n');
 
@@ -108,6 +105,12 @@ void main() {
   print('3. Iterating over dynamic configuration (e.g., endpoints)');
   print('4. Passing configuration groups to components');
   print('5. Validating related configuration values together');
+}
+
+void _showFields(Map<String, String> section, Iterable<String> names) {
+  for (final name in names) {
+    if (section.containsKey(name)) print('   - $name: ${section[name]}');
+  }
 }
 
 /// Example configuration object built from a section.

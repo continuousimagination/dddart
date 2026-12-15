@@ -698,7 +698,7 @@ class MysqlRepositoryGenerator
     );
     buffer.writeln('///');
     buffer.writeln(
-      '/// This abstract class implements the base Repository<$className> methods',
+      '/// This class implements the `Repository<$className, $_rootIdentityType>` methods',
     );
     buffer.writeln(
       '/// and declares custom methods as abstract. Extend this class and',

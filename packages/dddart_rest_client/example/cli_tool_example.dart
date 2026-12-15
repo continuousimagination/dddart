@@ -1,268 +1,96 @@
-// Example: Complete CLI tool with device flow authentication
-//
-// This example demonstrates:
-// - Building a CLI tool with device flow authentication
-// - Automatic token management and refresh
-// - Credential storage in user's home directory
-// - Making authenticated API requests
-// - Error handling
-//
-// Run from this directory: dart run cli_tool_example.dart <command>
-// Commands: login, logout, list-users, get-user, create-user, me
-
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
+
 import 'package:dddart_rest_client/dddart_rest_client.dart';
-import 'package:path/path.dart' as path;
+import 'package:http/http.dart' as http;
 
-void main(List<String> args) async {
-  if (args.isEmpty) {
-    _printUsage();
-    exit(1);
-  }
+const _usage = '''
+Start self_hosted_auth_example.dart in dddart_rest/example first.
+From dddart_rest_client/example run, in order:
+  dart run cli_tool_example.dart login
+  dart run cli_tool_example.dart me
+  dart run cli_tool_example.dart logout
+Use the verification page printed during login. Only use the sample accounts.
+Credentials are stored as plain JSON in ~/.dddart-example/credentials.json.''';
 
-  final command = args[0];
-  if (command == 'help') {
-    _printUsage();
+Future<void> main(List<String> args) async {
+  if (args.isEmpty || args.singleOrNull == 'help') {
+    print(_usage);
     return;
   }
-  final cli = UserCLI();
-
+  if (args.length != 1 || !{'login', 'me', 'logout'}.contains(args.first)) {
+    stderr.writeln(_usage);
+    exitCode = 64;
+    return;
+  }
+  final home =
+      Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+  if (home == null || home.isEmpty) {
+    stderr.writeln('Set HOME or USERPROFILE to a private directory.');
+    exitCode = 1;
+    return;
+  }
+  final client = http.Client();
   try {
-    switch (command) {
-      case 'login':
-        await cli.login();
-      case 'logout':
-        await cli.logout();
-      case 'list-users':
-        await cli.listUsers();
-      case 'get-user':
-        if (args.length < 2) {
-          print('Usage: cli_tool_example get-user <user-id>');
-          exit(1);
-        }
-        await cli.getUser(args[1]);
-      case 'create-user':
-        if (args.length < 3) {
-          print('Usage: cli_tool_example create-user <username> <email>');
-          exit(1);
-        }
-        await cli.createUser(args[1], args[2]);
-      case 'me':
-        await cli.getCurrentUser();
-      default:
-        print('Unknown command: $command');
-        _printUsage();
-        exit(1);
-    }
-  } on AuthenticationException catch (e) {
-    print('❌ Authentication error: ${e.message}');
-    print('Run "dart run cli_tool_example.dart login" to authenticate');
-    exit(1);
-  } on HttpException catch (e) {
-    print('❌ Network error: $e');
-    exit(1);
-  } catch (e, stackTrace) {
-    print('❌ Error: $e');
-    if (Platform.environment['DEBUG'] == 'true') {
-      print(stackTrace);
-    }
-    exit(1);
+    await runCommand(
+      args.single,
+      client: client,
+      credentialsPath: '$home/.dddart-example/credentials.json',
+    );
+  } on AuthenticationException {
+    stderr.writeln('Sign in again with dart run cli_tool_example.dart login.');
+    exitCode = 1;
+  } on http.ClientException {
+    stderr.writeln('Check that the local example server is running.');
+    exitCode = 1;
+  } finally {
+    client.close();
   }
 }
 
-void _printUsage() {
-  print('User Management CLI Tool');
-  print('');
-  print('Usage: dart run cli_tool_example.dart <command> [args]');
-  print('');
-  print('Commands:');
-  print('  login                      Login with device flow');
-  print('  logout                     Logout and clear credentials');
-  print('  list-users                 List all users');
-  print('  get-user <id>              Get user by ID');
-  print('  create-user <name> <email> Create a new user');
-  print('  me                         Get current user info');
-  print('  help                       Show this help message');
-  print('');
-  print('Examples:');
-  print('  dart run cli_tool_example.dart login');
-  print('  dart run cli_tool_example.dart list-users');
-  print('  dart run cli_tool_example.dart create-user alice alice@example.com');
-  print('  dart run cli_tool_example.dart me');
-}
-
-class UserCLI {
-  late final DeviceFlowAuthProvider authProvider;
-  late final RestClient client;
-
-  UserCLI() {
-    // Configuration - change these to match your API
-    const apiUrl = 'http://localhost:8080';
-    const authUrl = '$apiUrl/auth';
-    const clientId = 'user-cli-tool';
-
-    // Store credentials in user's home directory
-    final credentialsPath = _getCredentialsPath();
-
-    authProvider = DeviceFlowAuthProvider(
-      authUrl: authUrl,
-      clientId: clientId,
-      credentialsPath: credentialsPath,
-      onOutput: print,
-    );
-
-    client = RestClient(
-      baseUrl: apiUrl,
-      authProvider: authProvider,
-    );
-  }
-
-  String _getCredentialsPath() {
-    final home =
-        Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
-
-    if (home == null) {
-      throw Exception('Cannot determine home directory');
-    }
-
-    final configDir = path.join(home, '.user-cli');
-
-    // Create directory if it doesn't exist
-    Directory(configDir).createSync(recursive: true);
-
-    return path.join(configDir, 'credentials.json');
-  }
-
-  Future<void> login() async {
-    print('🔐 Logging in...\n');
-
-    if (await authProvider.isAuthenticated()) {
-      print('Already logged in!');
-      print(
-          'Run "logout" first if you want to login with a different account.');
-      return;
-    }
-
-    await authProvider.login();
-    print('\n✓ Successfully authenticated!');
-    print('You can now use other commands.');
-  }
-
-  Future<void> logout() async {
-    print('👋 Logging out...');
-
-    if (!await authProvider.isAuthenticated()) {
-      print('Not logged in.');
-      return;
-    }
-
-    await authProvider.logout();
-    print('✓ Logged out successfully');
-  }
-
-  Future<void> listUsers() async {
-    print('📋 Fetching users...\n');
-
-    final response = await client.getPath('/users');
-
-    if (response.statusCode == 200) {
-      final users = jsonDecode(response.body) as List;
-
-      if (users.isEmpty) {
-        print('No users found.');
-        return;
+/// One invocation shares its transport between the token provider and API.
+/// Only the credential file survives across commands.
+Future<void> runCommand(
+  String command, {
+  required http.Client client,
+  required String credentialsPath,
+  String origin = 'http://127.0.0.1:8080',
+  void Function(String) output = print,
+}) async {
+  final provider = DeviceFlowAuthProvider(
+    authUrl: '$origin/auth',
+    clientId: 'user-cli-tool',
+    credentialsPath: credentialsPath,
+    httpClient: client,
+    onOutput: output,
+  );
+  switch (command) {
+    case 'login':
+      await provider.login();
+    case 'me':
+      final api = RestClient(
+        baseUrl: origin,
+        authProvider: provider,
+        httpClient: client,
+      );
+      final response = await api.getPath('/me');
+      if (response.statusCode == 401) {
+        throw AuthenticationException('Session expired.');
       }
-
-      print('Users (${users.length}):');
-      for (final user in users) {
-        print('  • ${user['username']} (${user['email']}) - ID: ${user['id']}');
+      if (response.statusCode != 200) {
+        throw StateError('Profile request returned ${response.statusCode}.');
       }
-    } else {
-      _handleErrorResponse(response);
-    }
-  }
-
-  Future<void> getUser(String userId) async {
-    print('🔍 Fetching user $userId...\n');
-
-    final response = await client.getPath('/users/$userId');
-
-    if (response.statusCode == 200) {
-      final user = jsonDecode(response.body) as Map<String, dynamic>;
-      _printUser(user);
-    } else {
-      _handleErrorResponse(response);
-    }
-  }
-
-  Future<void> createUser(String username, String email) async {
-    print('➕ Creating user...\n');
-
-    final response = await client.postPath(
-      '/users',
-      body: {
-        'username': username,
-        'email': email,
-        'passwordHash': 'changeme', // In production, handle passwords properly
-        'roles': ['user'],
-      },
-    );
-
-    if (response.statusCode == 201) {
-      final user = jsonDecode(response.body) as Map<String, dynamic>;
-      print('✓ User created successfully!\n');
-      _printUser(user);
-    } else {
-      _handleErrorResponse(response);
-    }
-  }
-
-  Future<void> getCurrentUser() async {
-    print('👤 Fetching current user info...\n');
-
-    final response = await client.getPath('/users?me');
-
-    if (response.statusCode == 200) {
-      final users = jsonDecode(response.body) as List;
-
-      if (users.isEmpty) {
-        print('User not found.');
-        return;
+      final profile = jsonDecode(response.body) as Map<String, dynamic>;
+      final name = profile['username'] as String;
+      final email = profile['email'] as String;
+      output('Signed in as $name ($email).');
+    case 'logout':
+      await provider.logout();
+      if (await File(credentialsPath).exists()) {
+        throw FileSystemException('Could not clear the demo credentials.');
       }
-
-      final user = users[0] as Map<String, dynamic>;
-      print('Current User:');
-      _printUser(user);
-    } else {
-      _handleErrorResponse(response);
-    }
-  }
-
-  void _printUser(Map<String, dynamic> user) {
-    print('  ID:       ${user['id']}');
-    print('  Username: ${user['username']}');
-    print('  Email:    ${user['email']}');
-    if (user['roles'] != null) {
-      print('  Roles:    ${(user['roles'] as List).join(', ')}');
-    }
-    if (user['createdAt'] != null) {
-      print('  Created:  ${user['createdAt']}');
-    }
-  }
-
-  void _handleErrorResponse(dynamic response) {
-    print('❌ Request failed (${response.statusCode})');
-
-    try {
-      final error = jsonDecode(response.body) as Map<String, dynamic>;
-      if (error['detail'] != null) {
-        print('   ${error['detail']}');
-      } else {
-        print('   ${response.body}');
-      }
-    } catch (e) {
-      print('   ${response.body}');
-    }
+      output('Local credentials cleared.');
+    default:
+      throw ArgumentError.value(command, 'command');
   }
 }

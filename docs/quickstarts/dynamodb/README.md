@@ -2,6 +2,10 @@
 
 Generate a note repository and run it against DynamoDB Local.
 
+Before starting Docker, run `dart --version` and `git --version`. Check the
+SDK range in the [manifest](pubspec.yaml.txt). Pub needs network access to
+fetch the pinned Git sources and hosted dependencies.
+
 ## Start DynamoDB Local
 
 Start Docker and run the commands below. The demo creates and deletes a

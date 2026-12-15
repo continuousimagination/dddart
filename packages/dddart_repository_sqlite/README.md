@@ -27,8 +27,10 @@ serializers. [SQL mappings](../dddart_repository_sql/README.md) describe limits.
 `close()`. This is a native FFI adapter with no browser/WASM implementation.
 `createTables()` provisions fresh tables; it is not a schema migration tool.
 
-Custom repository methods belong to an application interface. Generated abstract
-bases and the handwritten subclass share the model library via parts. See
+Use `implements:` on the annotation to supply your repository interface.
+If the interface only declares standard operations, the generator produces a
+concrete repository. Extra query methods produce an abstract base. Put your
+handwritten subclass in the model library so it can use the generated helpers. See
 the [active-user query](example/lib/custom_user_repository_impl.dart) and its
 [runnable example](example/custom_repository_example.dart).
 Declare explicit selection, ordering and bounds; CRUD does not imply getAll.

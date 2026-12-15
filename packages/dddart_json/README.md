@@ -15,6 +15,12 @@ AggregateRoot, Entity, Value and DomainEvent hierarchies and resolves inherited
 typed identity state. Open/erased identity types and unsupported fields fail
 generation. There is no runtime reflection fallback.
 
+A private field such as `_confirmed` needs an explicit mapping. For an
+example with a public record and a private rule, see the
+[reservation walkthrough](../../docs/quickstarts/reservation/README.md).
+Each persisted public field must match a named argument on the unnamed
+constructor. Keep `dart:convert` in the library that owns the generated part.
+
 ## Configuration and errors
 
 [Serialization semantics](../../docs/SERIALIZATION.md) is the authoritative
@@ -34,7 +40,7 @@ misbehaving codec's output can be encoded as a JSON string.
 Generated serializers expose a constructor using the stock UUID registry and
 `withIdentityCodecs` for application identity kinds. Register the concrete codec
 once per injected registry and share it throughout the model graph. The
-[identity program](../../docs/quickstarts/json/bin/identity.dart) includes a
+[identity program](../../docs/quickstarts/json/README.md#give-custom-identities-a-codec) includes a
 complete native ID/codec and round trip. Static helpers accept an explicit registry
 when needed; no global identity registration is used.
 

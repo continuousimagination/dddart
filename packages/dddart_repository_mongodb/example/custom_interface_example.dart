@@ -63,7 +63,7 @@ Future<void> main() async {
     // Step 4: Use custom query method - findByEmail
     print('4. Finding user by email (custom method)...');
     final foundByEmail = await userRepo.findByEmail('jane.doe@example.com');
-    if (foundByEmail != null) {
+    if (foundByEmail != null && foundByEmail.id == users[1].id) {
       print('   ✓ Found user: ${foundByEmail.fullName}');
       print('   Email: ${foundByEmail.email}');
     } else {
@@ -74,6 +74,13 @@ Future<void> main() async {
     // Step 5: Use custom query method - findByLastName
     print('5. Finding users by last name (custom method)...');
     final doeUsers = await userRepo.findByLastName('Doe');
+    final first = await userRepo.findByLastName('Doe', limit: 1);
+    if (doeUsers.length != 2 ||
+        doeUsers.first.id != users[1].id ||
+        doeUsers.last.id != users[0].id ||
+        first.single.id != doeUsers.first.id) {
+      throw StateError('Expected Jane before John and one user for limit 1');
+    }
     print('   ✓ Found ${doeUsers.length} users with last name "Doe":');
     for (final user in doeUsers) {
       print('     - ${user.fullName} (${user.email})');

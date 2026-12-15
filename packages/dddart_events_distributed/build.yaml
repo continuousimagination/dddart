@@ -4,12 +4,12 @@ targets:
       # The identity fixture owns one combined part. Other tests provide source
       # fixtures to build_test. Only example/lib is an input: never scan nested
       # .dart_tool/cache files. One validation owner runs package/example builds
-      # sequentially against the example combined part.
+      # sequentially against the example combined parts.
       dddart_json:json_serializable:
         generate_for: [lib/**, example/lib/**, test/identity_models.dart]
       dddart_events_distributed:event_registry:
         enabled: true
-        generate_for: [lib/**, test/identity_models.dart]
+        generate_for: [lib/**, example/lib/issue_opened.dart, test/identity_models.dart]
 
 builders:
   event_registry:

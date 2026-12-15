@@ -1,135 +1,56 @@
-/// Custom repository example for dddart_repository_rest.
-///
-/// This example demonstrates:
-/// - Defining a custom repository interface
-/// - Extending the generated base class
-/// - Implementing domain-specific query methods
-/// - Sharing library-private generated members through a `part` file
-/// - Handling errors in custom methods
-///
-/// To run this example, you need a REST API server running at
-/// http://localhost:8080 with a /products endpoint that supports
-/// query parameters for filtering.
-library;
-
-import 'package:dddart/dddart.dart';
 import 'package:dddart_repository_rest/dddart_repository_rest.dart';
 
+import 'lib/example_api.dart';
 import 'lib/product.dart';
 
-// The ProductRestRepository implementation is now in lib/product.dart
-// This shares library-private generated members within the owning Dart library.
+Future<void> main() => withExampleApi((baseUrl) async {
+      final connection = RestConnection(baseUrl: baseUrl);
+      try {
+        // ProductRestRepository extends the generated base in lib/product.dart.
+        final catalog = ProductRestRepository(connection);
+        final products = [
+          Product(
+              name: 'Laptop',
+              description: 'Portable computer',
+              price: 1299,
+              category: 'Electronics'),
+          Product(
+              name: 'Desk Chair',
+              description: 'Adjustable seat',
+              price: 300,
+              category: 'Home & Office'),
+          Product(
+              name: 'Desk Lamp',
+              description: 'Reading light',
+              price: 35,
+              category: 'Home & Office'),
+          Product(
+              name: 'Keyboard',
+              description: 'Mechanical keys',
+              price: 50,
+              category: 'Electronics'),
+        ];
+        for (final product in products) {
+          await catalog.save(product);
+        }
 
-Future<void> main() async {
-  print('=== Custom Repository Example ===\n');
+        final office = await catalog.findByCategory('Home & Office');
+        final names = office.map((p) => p.name).join(', ');
+        if (names != 'Desk Chair, Desk Lamp') {
+          throw StateError('The category filter returned $names.');
+        }
+        print('Home & Office: $names');
 
-  // Create a REST connection
-  final connection = RestConnection(
-    baseUrl: 'http://localhost:8080',
-  );
-
-  // Create an instance of our custom repository
-  final productRepository = ProductRestRepository(connection);
-
-  try {
-    // First, create some sample products
-    print('1. Creating sample products...');
-
-    final products = [
-      Product(
-        name: 'Laptop',
-        description: 'High-performance laptop',
-        price: 1299.99,
-        category: 'Electronics',
-      ),
-      Product(
-        name: 'Mouse',
-        description: 'Wireless mouse',
-        price: 29.99,
-        category: 'Electronics',
-      ),
-      Product(
-        name: 'Desk Chair',
-        description: 'Ergonomic office chair',
-        price: 299.99,
-        category: 'Furniture',
-      ),
-      Product(
-        name: 'Desk Lamp',
-        description: 'LED desk lamp',
-        price: 49.99,
-        category: 'Furniture',
-      ),
-      Product(
-        name: 'Keyboard',
-        description: 'Mechanical keyboard',
-        price: 149.99,
-        category: 'Electronics',
-      ),
-    ];
-
-    for (final product in products) {
-      await productRepository.save(product);
-      print('   ✓ Created: ${product.name} (\$${product.price})');
-    }
-    print('');
-
-    // Use custom query method: findByCategory
-    print('2. Finding products by category (Electronics)...');
-    final electronics = await productRepository.findByCategory('Electronics');
-    print('   Found ${electronics.length} electronics:');
-    for (final product in electronics) {
-      print('   - ${product.name}: \$${product.price}');
-    }
-    print('');
-
-    // Use custom query method: findByPriceRange
-    print(r'3. Finding products in price range ($50 - $300)...');
-    final midRange = await productRepository.findByPriceRange(50, 300);
-    print('   Found ${midRange.length} products:');
-    for (final product in midRange) {
-      print('   - ${product.name}: \$${product.price}');
-    }
-    print('');
-
-    // Demonstrate standard CRUD operations still work
-    print('4. Using standard CRUD operations...');
-    final laptop = electronics.firstWhere((p) => p.name == 'Laptop');
-    final retrieved = await productRepository.getById(laptop.id);
-    print('   ✓ Retrieved: ${retrieved.name}');
-    print('   Description: ${retrieved.description}\n');
-
-    // Clean up: delete all products
-    print('5. Cleaning up...');
-    for (final product in products) {
-      await productRepository.deleteById(product.id);
-    }
-    print('   ✓ All products deleted\n');
-
-    print('=== Example completed successfully! ===');
-  } on RepositoryException catch (e) {
-    print('\n✗ Repository error: ${e.message}');
-    print('  Type: ${e.type}');
-    if (e.cause != null) {
-      print('  Cause: ${e.cause}');
-    }
-  } catch (e) {
-    print('\n✗ Unexpected error: $e');
-  } finally {
-    connection.dispose();
-    print('\nConnection closed.');
-  }
-
-  print('\n=== Key Concepts ===');
-  print(
-    '1. Custom Interface: ProductRepository defines domain-specific methods',
-  );
-  print(
-    '2. Generated Base: ProductRestRepositoryBase provides CRUD operations',
-  );
-  print('3. Custom Implementation: ProductRestRepository adds query logic');
-  print(
-    '4. Protected Members: Access to _connection, _serializer, _resourcePath',
-  );
-  print('5. Error Handling: Use _mapHttpException for consistent errors');
-}
+        final affordable = await catalog.findByPriceRange(50, 300);
+        final inRange = affordable.map((p) => p.name).join(', ');
+        if (inRange != 'Desk Chair, Keyboard') {
+          throw StateError('The inclusive range returned $inRange.');
+        }
+        print('From 50 through 300: $inRange');
+        for (final product in products) {
+          await catalog.deleteById(product.id);
+        }
+      } finally {
+        connection.dispose();
+      }
+    });

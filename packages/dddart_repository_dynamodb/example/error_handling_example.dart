@@ -8,11 +8,9 @@ import 'lib/domain/user.dart';
 /// Error handling example demonstrating exception handling patterns.
 ///
 /// This example shows:
-/// - Handling RepositoryException.notFound
-/// - Handling connection errors
-/// - Proper try-catch patterns
-/// - Error type checking and recovery strategies
-/// - Graceful degradation
+/// - Handling missing users and retrying transient read failures
+/// - Reloading after a confirmed conflict
+/// - Reconciling an uncertain write without repeating it
 ///
 /// Prerequisites:
 /// - DynamoDB Local running on localhost:8000
@@ -54,9 +52,8 @@ Future<void> main() async {
     // Step 3: Graceful handling with null return
     print('3. Graceful handling with null return...');
     final user = await _getUserOrNull(userRepo, nonExistentId);
-    if (user == null) {
-      print('   ✓ Gracefully handled missing user');
-    }
+    if (user != null) throw StateError('Expected a missing user');
+    print('   ✓ Gracefully handled missing user');
     print('');
 
     // Step 4: Retry logic for transient errors
@@ -69,30 +66,48 @@ Future<void> main() async {
     await userRepo.save(testUser);
     print('   ✓ Saved test user');
 
-    final retrieved = await _getUserWithRetry(userRepo, testUser.id);
-    print('   ✓ Retrieved user with retry logic: ${retrieved.fullName}');
+    try {
+      // Always edit the state that belongs to the revision we will check.
+      final snapshot = await _getVersionedWithRetry(userRepo, testUser.id);
+      final retrieved = snapshot.aggregate;
+      print('   ✓ Retrieved user with retry logic: ${retrieved.fullName}');
 
-    await userRepo.deleteById(testUser.id);
-    print('   ✓ Cleaned up test user');
-    print('');
+      final expected = ExpectedRevision.match(snapshot.revision);
+      final changed = User(
+        id: retrieved.id,
+        createdAt: retrieved.createdAt,
+        updatedAt: retrieved.updatedAt,
+        firstName: retrieved.firstName,
+        lastName: retrieved.lastName,
+        email: 'changed@example.com',
+      );
 
-    // Step 5: Show error handling patterns
-    print('5. Error handling patterns:');
-    print('   • Use try-catch for expected errors');
-    print('   • Check RepositoryExceptionType for specific handling');
-    print('   • Implement retry logic for transient errors');
-    print('   • Return null for optional lookups');
-    print('   • Log errors with context');
-    print('   • Preserve original exception as cause');
-    print('   • Clean up resources in finally blocks\n');
+      print('5. Reconciling a simulated lost acknowledgment...');
+      try {
+        await _simulateLostReply(userRepo, changed, expected);
+      } on ConditionalWriteUncertainException {
+        // A timeout does not tell us whether the write reached storage.
+        // Reload before deciding what to do. Here the desired email is visible.
+        final current = await userRepo.getById(testUser.id);
+        if (current.email != changed.email) rethrow;
+        print('   ✓ Desired email already visible. No retry needed.');
+      }
 
-    // Step 6: Show exception types
-    print('6. Available RepositoryException types:');
-    print('   • notFound - Item or table not found');
-    print('   • duplicate - Conditional check failed');
-    print('   • connection - Network/connectivity issues');
-    print('   • timeout - Operation exceeded time limit');
-    print('   • unknown - Unexpected errors\n');
+      print('6. Trying to save an older copy...');
+      try {
+        await userRepo.saveConditional(snapshot.aggregate, expected: expected);
+        throw StateError('A stale write unexpectedly succeeded');
+      } on RevisionConflictException<UuidValue> {
+        // The stale write was rejected. Choose to keep the newer email.
+        final current = await userRepo.getById(testUser.id);
+        if (current.email != changed.email) {
+          throw StateError('The rejected write changed the stored email');
+        }
+        print('   ✓ Conflict confirmed. Keeping the newer email.');
+      }
+    } finally {
+      await userRepo.deleteById(testUser.id);
+    }
 
     print('=== Example completed successfully ===');
   } catch (e, stackTrace) {
@@ -105,6 +120,16 @@ Future<void> main() async {
     connection.dispose();
     print('   ✓ Connection disposed');
   }
+}
+
+/// Simulates an acknowledgment lost after storage committed the write.
+Future<void> _simulateLostReply(
+  UserDynamoRepository repo,
+  User user,
+  ExpectedRevision expected,
+) async {
+  await repo.saveConditional(user, expected: expected);
+  throw const ConditionalWriteUncertainException();
 }
 
 /// Gets a user by ID, returning null if not found.
@@ -122,15 +147,15 @@ Future<User?> _getUserOrNull(
   }
 }
 
-/// Gets a user with retry logic for transient errors.
-Future<User> _getUserWithRetry(
+/// Read the user and its revision together, retrying transient failures.
+Future<VersionedAggregate<User, UuidValue>> _getVersionedWithRetry(
   UserDynamoRepository repo,
   UuidValue id, {
   int maxRetries = 3,
 }) async {
   for (var attempt = 0; attempt < maxRetries; attempt++) {
     try {
-      return await repo.getById(id);
+      return await repo.getVersioned(id);
     } on RepositoryException catch (e) {
       if (e.type == RepositoryExceptionType.timeout ||
           e.type == RepositoryExceptionType.connection) {

@@ -1,102 +1,63 @@
-/// Basic CRUD operations example for dddart_repository_rest.
-///
-/// This example demonstrates:
-/// - Creating a REST connection
-/// - Performing basic CRUD operations (Create, Read, Update, Delete)
-/// - Handling repository exceptions
-///
-/// To run this example, you need a REST API server running at
-/// http://localhost:8080 with a /users endpoint.
-library;
-
 import 'package:dddart/dddart.dart';
 import 'package:dddart_repository_rest/dddart_repository_rest.dart';
 
+import 'lib/example_api.dart';
 import 'lib/user.dart';
 
-Future<void> main() async {
-  // Create a REST connection to the API server
-  final connection = RestConnection(
-    baseUrl: 'http://localhost:8080',
-  );
+Future<void> main() => withExampleApi((baseUrl) async {
+      final connection = RestConnection(baseUrl: baseUrl);
+      try {
+        final users = UserRestRepository(connection);
+        final initialTime = DateTime.utc(2000);
+        final user = User(
+          firstName: 'John',
+          lastName: 'Doe',
+          email: 'john.doe@example.com',
+          createdAt: initialTime,
+          updatedAt: initialTime,
+        );
+        await users.save(user);
+        final original = await users.getById(user.id);
+        if (original.fullName != 'John Doe' ||
+            original.email != user.email ||
+            original.createdAt != initialTime ||
+            !original.updatedAt.isAfter(initialTime)) {
+          throw StateError('The created user did not round-trip.');
+        }
+        print('Created and read ${original.fullName}.');
 
-  // Create a repository instance
-  final userRepository = UserRestRepository(connection);
+        // Keep creation and update metadata while editing. Each save stamps its
+        // own updatedAt, so reload to see the authoritative server timestamp.
+        final edited = User(
+          id: original.id,
+          firstName: original.firstName,
+          lastName: 'Smith',
+          email: 'john.smith@example.com',
+          createdAt: original.createdAt,
+          updatedAt: original.updatedAt,
+        );
+        if (edited.updatedAt != original.updatedAt) {
+          throw StateError('Editing alone changed the save timestamp.');
+        }
+        await users.save(edited);
+        final saved = await users.getById(edited.id);
+        if (saved.fullName != 'John Smith' ||
+            saved.email != edited.email ||
+            saved.createdAt != original.createdAt ||
+            saved.updatedAt.isBefore(original.updatedAt)) {
+          throw StateError('The edit or its timestamps did not round-trip.');
+        }
+        print('Updated to ${saved.fullName} and preserved the creation time.');
 
-  print('=== Basic CRUD Operations Example ===\n');
-
-  try {
-    // CREATE: Save a new user
-    print('1. Creating a new user...');
-    final newUser = User(
-      firstName: 'John',
-      lastName: 'Doe',
-      email: 'john.doe@example.com',
-    );
-
-    await userRepository.save(newUser);
-    print('   ✓ User created with ID: ${newUser.id}');
-    print('   Name: ${newUser.fullName}');
-    print('   Email: ${newUser.email}\n');
-
-    // READ: Retrieve the user by ID
-    print('2. Retrieving user by ID...');
-    final retrievedUser = await userRepository.getById(newUser.id);
-    print('   ✓ User retrieved: ${retrievedUser.fullName}');
-    print('   Email: ${retrievedUser.email}\n');
-
-    // UPDATE: Modify and save the user
-    print('3. Updating user...');
-    final updatedUser = User(
-      id: retrievedUser.id,
-      firstName: retrievedUser.firstName,
-      lastName: 'Smith', // Changed last name
-      email: 'john.smith@example.com', // Changed email
-      createdAt: retrievedUser.createdAt,
-      updatedAt: DateTime.now(),
-    );
-
-    await userRepository.save(updatedUser);
-    print('   ✓ User updated');
-    print('   New name: ${updatedUser.fullName}');
-    print('   New email: ${updatedUser.email}\n');
-
-    // Verify the update
-    print('4. Verifying update...');
-    final verifiedUser = await userRepository.getById(updatedUser.id);
-    print('   ✓ Verified: ${verifiedUser.fullName}');
-    print('   Email: ${verifiedUser.email}\n');
-
-    // DELETE: Remove the user
-    print('5. Deleting user...');
-    await userRepository.deleteById(updatedUser.id);
-    print('   ✓ User deleted\n');
-
-    // Verify deletion
-    print('6. Verifying deletion...');
-    try {
-      await userRepository.getById(updatedUser.id);
-      print('   ✗ Error: User still exists!');
-    } on RepositoryException catch (e) {
-      if (e.type == RepositoryExceptionType.notFound) {
-        print('   ✓ Confirmed: User no longer exists');
-      } else {
-        print('   ✗ Unexpected error: ${e.message}');
+        await users.deleteById(saved.id);
+        try {
+          await users.getById(saved.id);
+          throw StateError('The deleted user was still readable.');
+        } on RepositoryException catch (error) {
+          if (error.type != RepositoryExceptionType.notFound) rethrow;
+          print('Deleted the user and confirmed the 404.');
+        }
+      } finally {
+        connection.dispose();
       }
-    }
-
-    print('\n=== Example completed successfully! ===');
-  } on RepositoryException catch (e) {
-    print('\n✗ Repository error: ${e.message}');
-    print('  Type: ${e.type}');
-    if (e.cause != null) {
-      print('  Cause: ${e.cause}');
-    }
-  } catch (e) {
-    print('\n✗ Unexpected error: $e');
-  } finally {
-    // Clean up the connection
-    connection.dispose();
-    print('\nConnection closed.');
-  }
-}
+    });

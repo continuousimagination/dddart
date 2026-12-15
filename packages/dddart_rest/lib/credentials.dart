@@ -1,5 +1,7 @@
 /// Request-independent verification and its optional Bearer HTTP adapter.
 /// Import this when token issuance and generated refresh/device models are unused.
+///
+/// [Setup and authorization examples](https://github.com/continuousimagination/dddart/blob/main/packages/dddart_rest/example/README.md)
 library;
 
 export 'src/authentication_result.dart';

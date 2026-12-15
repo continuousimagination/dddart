@@ -19,22 +19,18 @@ void main() {
   print('  Value: ${dbHost ?? "(not set)"}\n');
 
   print('Double underscore (__) → single underscore (_) in key:');
-  print('  DEMO_SLACK_BOT__TOKEN → slack.bot_token');
-  final botToken = config.getString('slack.bot_token');
-  print('  Value: ${botToken ?? "(not set)"}\n');
-
-  print('Mixed usage:');
   print('  DEMO_DATABASE_MAX__CONNECTIONS → database.max_connections');
-  final maxConn = config.getString('database.max_connections');
+  final maxConn = config.getInt('database.max_connections');
   print('  Value: ${maxConn ?? "(not set)"}\n');
 
+  print('Mixed usage:');
   print('  DEMO_API_V2__ENDPOINT_URL → api.v2_endpoint.url');
   final apiUrl = config.getString('api.v2_endpoint.url');
   print('  Value: ${apiUrl ?? "(not set)"}\n');
 
   print('=== Try it yourself ===\n');
   print('Run with environment variables:');
-  print(r'  DEMO_SLACK_BOT__TOKEN=xoxb-token \');
+  print(r'  DEMO_DATABASE_HOST=localhost \');
   print(r'  DEMO_DATABASE_MAX__CONNECTIONS=100 \');
   print(r'  DEMO_API_V2__ENDPOINT_URL=https://api.example.com \');
   print('  dart run underscore_demo.dart');

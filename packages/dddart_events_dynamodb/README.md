@@ -7,8 +7,9 @@ clients do not connect to this store directly.
 Inject `DynamoAggregateEventRepository` and `DynamoEventChannelRepository` with a
 client from `DynamoConnection`, the table name, and the shared identity
 registry. Constructors do not provision resources. Follow the
-[history example](example/README.md) to run the complete table, append, read,
-and cleanup flow with DynamoDB Local.
+[history example](example/README.md) to append a typed event with
+`StoredEvent.fromDomainEvent`, restore the message from a checkpoint and
+rotate the channel. The example creates and removes its own DynamoDB Local table.
 
 ## Table schema
 

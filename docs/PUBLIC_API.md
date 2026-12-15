@@ -2,10 +2,26 @@
 
 See the [support matrix](CAPABILITIES.md) for runtime prerequisites and capability limits.
 
-This is the supported API surface for DDDart's first compatibility baseline,
-1.0. Import the listed public libraries. A `lib/src` path is an implementation
+The 1.0 baseline names the intended compatibility contract for the public
+surface. Package manifests still identify individual 0.x builds. Use a
+[tested Git revision](GIT_INSTALLATION.md) to select a matching set.
+Import the listed public libraries. A `lib/src` path is an implementation
 detail even when a public library exports some of its declarations. The
 exported declarations are supported at the public entrypoint.
+
+## Find an entrypoint
+
+| Task | Import | Start with | Example |
+| --- | --- | --- | --- |
+| Enforce a rule | `package:dddart/dddart.dart` | `AggregateRoot`, `Value` | [Order](quickstarts/core/README.md) |
+| Map identity to JSON | `package:dddart_serialization/dddart_serialization.dart` | `IdentityCodecRegistry` | [Issue ID](quickstarts/json/README.md#give-custom-identities-a-codec) |
+| Generate JSON | `package:dddart_json/dddart_json.dart` | `JsonSerializer` and `@Serializable` from serialization | [Round trip](quickstarts/json/README.md) |
+| Save and reload a booking | `package:dddart_repository_sqlite/dddart_repository_sqlite.dart` | `SqliteConnection` | [Reservation](quickstarts/reservation/README.md) |
+| Serve a public resource | `package:dddart_rest/dddart_rest.dart` | `HttpServer`, `CrudResource` | [HTTP](quickstarts/rest/README.md) |
+| Authenticate a client | `package:dddart_rest_client/dddart_rest_client.dart` | `RestClient` | [Device login](../packages/dddart_rest_client/example/README.md) |
+| Restore a remote event | `package:dddart_events_distributed/dddart_events_distributed.dart` | `EventRegistry` | [HTTP polling](../packages/dddart_events_distributed/example/README.md) |
+| Read configuration | `package:dddart_config/dddart_config.dart` | `Configuration` | [Layered settings](quickstarts/configuration/README.md) |
+| Verify incoming events | `package:dddart_webhooks/dddart_webhooks.dart` | `WebhookResource` | [Local receiver](../packages/dddart_webhooks/example/README.md) |
 
 ## Application and extension contracts
 

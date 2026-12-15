@@ -1,7 +1,8 @@
-/// Annotation for generating SQL repository implementations.
+/// Marker available to authors of SQL adapters.
 ///
-/// This is a base annotation that concrete implementations (like SQLite)
-/// will extend with their own specific annotations.
+/// The supplied adapters each have their own builder and annotation.
+/// Use `@GenerateSqliteRepository()` or `@GenerateMysqlRepository()`
+/// on an application aggregate. This marker alone runs no builder.
 class GenerateSqlRepository {
   /// Creates a SQL repository generation annotation.
   const GenerateSqlRepository();

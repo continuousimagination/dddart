@@ -15,10 +15,14 @@ void main() {
         .convert(utf8.encode('$timestamp:$body'))
         .toString();
     return MyWebhookVerifier(secret: secret).verify(
-      Request('POST', Uri.parse('http://localhost/webhooks/custom'), headers: {
-        'x-webhook-signature': signature,
-        'x-webhook-timestamp': timestamp,
-      }),
+      Request(
+        'POST',
+        Uri.parse('http://localhost/webhooks/custom'),
+        headers: {
+          'x-webhook-signature': signature,
+          'x-webhook-timestamp': timestamp,
+        },
+      ),
       body,
     );
   }

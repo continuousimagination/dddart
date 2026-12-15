@@ -25,7 +25,7 @@ Future<void> main() async {
     await repository.createTables();
     print('✓ Database tables created');
     print('  - orders table (with embedded value objects)');
-    print('  - order_items table (nested entities)');
+    print('  - orders_items table (ordered line items)');
 
     // Create a complex order with nested entities and value objects
     final order = Order(
@@ -78,7 +78,8 @@ Future<void> main() async {
     await repository.save(order);
     print('✓ Order saved to database (multi-table transaction)');
 
-    // Retrieve the order (with JOINs)
+    // The generated repository reads the order and its ordered items with
+    // separate SELECTs inside a transaction.
     print('\n--- Retrieving Order ---');
     final retrievedOrder = await repository.getById(order.id);
     if (retrievedOrder.items.length != order.items.length ||
@@ -134,14 +135,19 @@ Future<void> main() async {
       ],
       status: 'confirmed', // Updated status
       createdAt: retrievedOrder.createdAt,
-      updatedAt: DateTime.now(),
+      updatedAt: retrievedOrder.updatedAt,
     );
+    if (updatedOrder.updatedAt != retrievedOrder.updatedAt) {
+      throw StateError('The edit changed the last save time');
+    }
     await repository.save(updatedOrder);
     print('✓ Order updated (added item, changed status)');
 
     final verifyOrder = await repository.getById(order.id);
     if (verifyOrder.items.length != updatedOrder.items.length ||
-        verifyOrder.status != updatedOrder.status) {
+        verifyOrder.status != updatedOrder.status ||
+        verifyOrder.createdAt != retrievedOrder.createdAt ||
+        !verifyOrder.updatedAt.isAtSameMomentAs(updatedOrder.updatedAt)) {
       throw StateError('The updated graph was not saved.');
     }
     print('Items after update: ${verifyOrder.items.length}');
@@ -150,8 +156,22 @@ Future<void> main() async {
     // Demonstrate cascade delete
     print('\n--- Cascade Delete ---');
     print('Deleting order will cascade to order items...');
+    Future<int> countItems() async {
+      final rows = await connection.query(
+        'SELECT COUNT(*) AS count FROM orders_items WHERE orders_id = ?',
+        [const SqliteDialect().encodeUuid(order.id)],
+      );
+      return rows.single['count'] as int;
+    }
+
+    if (await countItems() != updatedOrder.items.length) {
+      throw StateError('Expected every item to have a stored row');
+    }
     await repository.deleteById(order.id);
-    print('✓ Order deleted');
+    if (await countItems() != 0) {
+      throw StateError('The order was deleted but line items remain');
+    }
+    print('✓ Order deleted and all line items removed');
 
     // Verify deletion
     try {

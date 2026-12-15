@@ -1,24 +1,27 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:dddart_webhooks/dddart_webhooks.dart';
 import 'package:shelf/shelf.dart';
-import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_router/shelf_router.dart';
 
-/// Example demonstrating how to create a custom webhook verifier.
-///
-/// This example shows:
-/// - Creating a custom verification result class
-/// - Implementing a custom webhook verifier with HMAC-SHA256 signature
-/// - Extracting metadata from headers
-/// - Validating past and future timestamps (duplicates inside the window remain possible)
-/// - Using constant-time comparison to prevent timing attacks
-/// - Using WebhookResource directly with Shelf Router
+import 'lib/demo_signature.dart';
+import 'lib/local_server.dart';
 
-void main() async {
-  // Create webhook resource
+/// Verify a provider-specific signature that covers the timestamp and body.
+Future<void> main() =>
+    serveLocal(buildHandler(), r'''Send a signed request from another terminal:
+body='{"event":"user.created","userId":"123"}'
+timestamp=$(date +%s)
+signature=$(printf %s "$timestamp:$body" | openssl dgst -sha256 -hmac 'my-secret-key' | awk '{print $NF}')
+curl -sS http://127.0.0.1:8080/webhooks/custom \
+  -H 'Content-Type: application/json' \
+  -H "X-Webhook-Signature: $signature" \
+  -H "X-Webhook-Timestamp: $timestamp" \
+  --data-binary "$body"
+''');
+
+/// The server and the in-process tests use this same route.
+Handler buildHandler() {
   final webhook = WebhookResource<MyWebhookPayload, MyVerificationResult>(
     path: '/webhooks/custom',
     verifier: MyWebhookVerifier(secret: 'my-secret-key'),
@@ -29,56 +32,22 @@ void main() async {
     handler: _handleWebhook,
   );
 
-  // Create router and register webhook
-  final router = Router();
-  router.post(webhook.path, webhook.handleRequest);
-
-  // Start server
-  final server = await shelf_io.serve(
-    router.call,
-    InternetAddress.loopbackIPv4,
-    8080,
-  );
-  print('Server listening on http://localhost:${server.port}');
-  print('');
-  print(r'''Send a signed request from another terminal:
-body='{"event":"user.created","userId":"123"}'
-timestamp=$(date +%s)
-signature=$(printf %s "$timestamp:$body" | openssl dgst -sha256 -hmac 'my-secret-key' | awk '{print $NF}')
-curl -sS http://127.0.0.1:8080/webhooks/custom \
-  -H 'Content-Type: application/json' \
-  -H "X-Webhook-Signature: $signature" \
-  -H "X-Webhook-Timestamp: $timestamp" \
-  --data-binary "$body"
-''');
-  print('Press Ctrl+C to stop');
-
-  // Keep server running
-  await ProcessSignal.sigint.watch().first;
-  await server.close();
-  print('Server stopped');
+  final router = Router()..post(webhook.path, webhook.handleRequest);
+  return router.call;
 }
 
-/// Handler for verified webhooks
 Future<Response> _handleWebhook(
   MyWebhookPayload payload,
   MyVerificationResult verification,
 ) async {
-  print('Received webhook:');
-  print('  Event: ${payload.event}');
-  print('  User ID: ${payload.userId}');
-  print('  Unsigned user hint: ${verification.userId}');
-  print('  Timestamp: ${verification.timestamp}');
-
+  // Route using the signed payload. The unsigned user hint on the
+  // verification result is unsuitable for authorization.
   return Response.ok(
-    jsonEncode({'status': 'received', 'event': payload.event}),
+    jsonEncode(
+        {'status': payload.event == 'user.created' ? 'received' : 'ignored'}),
     headers: {'Content-Type': 'application/json'},
   );
 }
-
-// ============================================================================
-// Custom Verification Result
-// ============================================================================
 
 /// Custom verification result with provider-specific metadata.
 class MyVerificationResult extends WebhookVerificationResult {
@@ -102,13 +71,6 @@ class MyVerificationResult extends WebhookVerificationResult {
 // ============================================================================
 
 /// Custom webhook verifier implementing HMAC-SHA256 signature verification.
-///
-/// This verifier demonstrates:
-/// - Extracting and validating required headers
-/// - Computing HMAC-SHA256 signatures
-/// - Validating past and future timestamps (duplicates inside the window remain possible)
-/// - Using constant-time comparison to prevent timing attacks
-/// - Extracting metadata from headers
 class MyWebhookVerifier extends WebhookVerifier<MyVerificationResult> {
   MyWebhookVerifier({
     required this.secret,
@@ -166,11 +128,8 @@ class MyWebhookVerifier extends WebhookVerifier<MyVerificationResult> {
       );
     }
 
-    // Compute expected signature using HMAC-SHA256
-    final expectedSignature = _computeSignature(body, timestampStr);
-
-    // Compare signatures using constant-time comparison
-    if (!_constantTimeCompare(signature, expectedSignature)) {
+    final expected = hmacSha256(secret, '$timestampStr:$body');
+    if (!signaturesMatch(signature, expected)) {
       return MyVerificationResult(
         isValid: false,
         errorMessage: 'Signature mismatch',
@@ -185,36 +144,7 @@ class MyWebhookVerifier extends WebhookVerifier<MyVerificationResult> {
       timestamp: requestTime,
     );
   }
-
-  /// Computes HMAC-SHA256 signature for the request.
-  String _computeSignature(String body, String timestamp) {
-    // Create signature base string: timestamp:body
-    final baseString = '$timestamp:$body';
-
-    // Compute HMAC-SHA256
-    final hmac = Hmac(sha256, utf8.encode(secret));
-    final digest = hmac.convert(utf8.encode(baseString));
-
-    // Return hex-encoded signature
-    return digest.toString();
-  }
-
-  /// Constant-time string comparison to prevent timing attacks.
-  bool _constantTimeCompare(String a, String b) {
-    if (a.length != b.length) return false;
-
-    var result = 0;
-    for (var i = 0; i < a.length; i++) {
-      result |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
-    }
-
-    return result == 0;
-  }
 }
-
-// ============================================================================
-// Webhook Payload Model
-// ============================================================================
 
 /// Example webhook payload.
 class MyWebhookPayload {

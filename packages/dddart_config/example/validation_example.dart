@@ -17,15 +17,14 @@ void main() {
   ).path;
   print('=== Configuration Validation Example ===\n');
 
-  // Create configuration
-  final config = Configuration([
-    EnvironmentConfigProvider(prefix: 'MYAPP'),
-    YamlConfigProvider(configPath),
-  ]);
-
   print('Validating configuration...\n');
 
   try {
+    final config = Configuration([
+      EnvironmentConfigProvider(prefix: 'MYAPP'),
+      YamlConfigProvider(configPath),
+    ]);
+
     // Define configuration requirements
     config.validate([
       // Required string values
@@ -36,16 +35,6 @@ void main() {
       ConfigRequirement(
         key: 'database.name',
         type: ConfigType.string,
-      ),
-
-      // Required integer values
-      ConfigRequirement(
-        key: 'database.port',
-        type: ConfigType.integer,
-      ),
-      ConfigRequirement(
-        key: 'database.connection.timeout',
-        type: ConfigType.integer,
       ),
 
       // Required boolean values
@@ -113,15 +102,6 @@ void main() {
     print('✓ Configuration validation passed!\n');
     print('All required configuration values are present and valid.');
     print('Application can start safely.\n');
-
-    // Show validated configuration
-    print('=== Validated Configuration ===\n');
-    print('Database: ${config.getString('database.host')}:'
-        '${config.getInt('database.port')}');
-    print('Logging level: ${config.getString('logging.level')}');
-    print('SSL enabled: ${config.getBool('database.connection.ssl_enabled')}');
-    print('Connection timeout: '
-        '${config.getInt('database.connection.timeout')}s');
   } on ValidationException catch (e) {
     // Validation failed - collect all errors
     print('✗ Configuration validation failed!\n');
@@ -145,7 +125,7 @@ void main() {
   try {
     // Create a minimal config that will fail validation
     final minimalConfig = Configuration([
-      EnvironmentConfigProvider(prefix: 'MINIMAL'),
+      EnvironmentConfigProvider(environment: const {}),
     ]);
 
     minimalConfig.validate([
@@ -158,7 +138,11 @@ void main() {
         type: ConfigType.integer,
       ),
     ]);
+    throw StateError('Expected validation to reject the empty configuration');
   } on ValidationException catch (e) {
+    if (e.failures.length != 2) {
+      throw StateError('Expected one failure per missing setting');
+    }
     print('Caught expected validation failure:');
     print('  ${e.message}');
     print('\nValidation collected ${e.failures.length} error(s):');

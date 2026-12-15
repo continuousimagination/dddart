@@ -1,11 +1,12 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:io' show ProcessSignal;
 
 import 'package:dddart/dddart.dart';
 import 'package:dddart_rest/dddart_rest.dart';
 import 'package:dddart_serialization/dddart_serialization.dart';
 import 'package:shelf/shelf.dart';
 
+import 'lib/demo_server.dart';
 import 'lib/json_serializer_support.dart';
 
 /// Example showing how to add custom routes to HttpServer alongside CRUD endpoints.
@@ -47,8 +48,8 @@ void main() async {
   server.addRoute('GET', '/health', _handleHealthCheck);
 
   // Start the server
-  await server.start();
-  print('✅ Server running on http://localhost:${server.port}');
+  final listener = await serveDemo(server.buildHandler());
+  print('✅ Server running on $demoOrigin');
   print('');
   print('REST CRUD endpoints:');
   print('  GET    /users       - List a user page');
@@ -65,14 +66,14 @@ void main() async {
 
   // Keep server running
   await ProcessSignal.sigint.watch().first;
-  await server.stop();
+  await listener.close(force: true);
   print('Server stopped');
 }
 
 /// Example custom event handler
 Future<Response> _handleCustomEvent(Request request) async {
-  final body = await request.readAsString();
-  print('Received event: $body');
+  await request.read().drain<void>();
+  print('Received an event.');
 
   return Response.ok(
     jsonEncode({'status': 'received', 'message': 'Event processed'}),

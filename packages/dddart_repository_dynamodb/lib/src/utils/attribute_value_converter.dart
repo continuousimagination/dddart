@@ -7,12 +7,12 @@ import 'package:aws_dynamodb_api/dynamodb-2012-08-10.dart';
 /// standard JSON and DynamoDB's AttributeValue format.
 ///
 /// Conversion rules:
-/// - null → AttributeValue(nul: true)
-/// - bool → AttributeValue(bool: value)
-/// - String → AttributeValue(s: value)
-/// - num → AttributeValue(n: value.toString())
-/// - List → AttributeValue(l: [converted items])
-/// - Map → AttributeValue(m: {converted entries})
+/// - null → `AttributeValue(nullValue: true)`
+/// - bool → `AttributeValue(boolValue: value)`
+/// - String → `AttributeValue(s: value)`
+/// - num → `AttributeValue(n: value.toString())`
+/// - List → `AttributeValue(l: [converted items])`
+/// - Map → `AttributeValue(m: {converted entries})`
 class AttributeValueConverter {
   /// Converts a JSON value to DynamoDB AttributeValue.
   ///

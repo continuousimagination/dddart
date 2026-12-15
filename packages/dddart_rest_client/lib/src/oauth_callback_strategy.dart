@@ -4,9 +4,10 @@ import 'package:dddart_rest_client/src/auth_provider.dart';
 ///
 /// Different platforms require different approaches to receive the
 /// authorization code from the OAuth provider:
-/// - CLI/Desktop: Local HTTP server (LocalhostCallbackStrategy)
-/// - Web: Manual code entry (ManualCallbackStrategy)
-/// - Mobile: Custom URL schemes (CustomSchemeCallbackStrategy)
+/// - Native desktop clients can use `LocalhostCallbackStrategy`.
+/// - A terminal can use `ManualCallbackStrategy` with a prompt and stdin.
+/// - Browser and mobile apps supply their own redirect and storage adapters.
+///   A navigation-based login also needs an OAuth login store.
 abstract class OAuthCallbackStrategy {
   /// Gets the redirect URI for this strategy
   ///

@@ -262,6 +262,16 @@ class SerializableGenerator extends GeneratorForAnnotation<Serializable> {
           continue;
         }
 
+        if (field.isPrivate) {
+          throw InvalidGenerationSourceError(
+            'Cannot generate JSON serializer for ${classElement.name}: '
+            'private field "${field.name}" cannot be reconstructed by a '
+            'matching public named parameter. Use a public record with '
+            'matching named constructor parameters or a handwritten serializer.',
+            element: field,
+          );
+        }
+
         if (!fieldNames.add(field.name)) {
           throw InvalidGenerationSourceError(
             'Cannot generate JSON serializer for ${classElement.name}: '

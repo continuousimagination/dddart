@@ -40,7 +40,8 @@ class OAuthJwtAuthHandler<TClaims> extends TokenAuthenticationHandler<TClaims> {
   /// Expected audience claim
   final String? audience;
 
-  /// How long to cache JWKS before refetching
+  /// Retained for API compatibility. The underlying [JsonWebKeyStore] manages
+  /// key caching independently. This value has no effect on refresh timing.
   final Duration cacheDuration;
 
   /// Clock-skew allowance applied when validating `exp` and `nbf` claims

@@ -6,7 +6,7 @@ library;
 /// Used by [ConfigRequirement] to specify what type a configuration
 /// value should be convertible to.
 enum ConfigType {
-  /// String type - no conversion required.
+  /// String, number or boolean converted to text.
   string,
 
   /// Integer type - must be parseable as int.
@@ -38,8 +38,7 @@ class ConfigRequirement {
   /// The optional [validator] function performs custom validation on the value.
   ///
   /// The validator function receives the typed value (after type conversion)
-  /// and should throw an exception if validation fails. It should return
-  /// the value if validation succeeds.
+  /// and should throw an exception if validation fails. Its return value is ignored.
   ConfigRequirement({
     required this.key,
     required this.type,
@@ -62,7 +61,7 @@ class ConfigRequirement {
   /// Optional custom validator function.
   ///
   /// The validator receives the typed value (after type conversion) and
-  /// should throw an exception if validation fails. The exception message
-  /// will be included in the validation failure report.
+  /// should throw an exception if validation fails. Reports identify the key
+  /// and omit exception text because it may contain sensitive values.
   final dynamic Function(dynamic)? validator;
 }

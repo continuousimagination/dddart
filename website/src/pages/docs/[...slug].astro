@@ -1,29 +1,91 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { getCollection } from 'astro:content';
+import { Code } from 'astro:components';
+import quickstarts from '../../../../docs/quickstarts/workflows.json';
 import Base from '../../layouts/Base.astro';
 import DocsNav from '../../components/DocsNav.astro';
-import { doc, sections, repo } from '../../lib/site';
+import { githubSource } from '../../lib/repository';
+import { base, doc } from '../../lib/site';
+import { exampleFiles, readQuickstart } from '../../lib/example-files';
+import { guides, publishedRoutes } from '../../lib/repository-docs';
+import { readDocument } from '../../lib/documents';
 export async function getStaticPaths() {
   const docs = await getCollection('docs');
-  return docs.map(entry => ({ params: { slug: entry.id }, props: { entry } }));
+  return docs.map(entry => ({ params: { slug: publishedRoutes.get(entry.id)! }, props: { entry } }));
 }
 const { entry } = Astro.props;
-const { Content, headings } = await render(entry);
-const entries = (await getCollection('docs')).sort((a, b) => sections.indexOf(a.data.section) - sections.indexOf(b.data.section) || a.data.order - b.data.order);
-const current = entries.findIndex(item => item.id === entry.id);
-const previous = entries[current - 1];
-const next = entries[current + 1];
+const { Content, headings, title, description, slug, section } = await readDocument(entry);
+const sections = headings.filter(heading => heading.depth === 2);
+const project = /^docs\/quickstarts\/([^/]+)\/README\.md$/.exec(entry.id)?.[1];
+const files = project ? exampleFiles.filter(file => file.projectPath === 'docs/quickstarts/' + project) : [];
+const workflow = quickstarts.workflows.find(item => item.name === project);
+const commands = workflow?.commandsFiles
+  .filter(name => name === 'setup.sh' || name === 'commands.sh')
+  .map(name => readQuickstart(`docs/quickstarts/${project}/${name}`).trimEnd()).join('\n');
+const service = workflow && workflow.service !== 'none' && sections.find(h => h.text.startsWith('Start '));
+const current = guides.findIndex(guide => guide.slug === slug);
+const previous = guides[current - 1];
+const next = current >= 0 ? guides[current + 1] : undefined;
 ---
-<Base title={entry.data.title} description={entry.data.description}>
+<Base title={title} description={description}>
   <div class="docs-shell">
-    <aside class="docs-sidebar"><p class="sidebar-label">Guides</p><DocsNav entries={entries} current={entry.id} /></aside>
+    <aside class="docs-sidebar"><p class="sidebar-label">Guides</p><DocsNav current={slug} /></aside>
     <main id="main-content" class="doc-main">
-      <details class="mobile-doc-nav"><summary>Browse documentation</summary><DocsNav entries={entries} current={entry.id} /></details>
-      <div class="doc-heading"><p class="eyebrow">{entry.data.section}</p><h1>{entry.data.title}</h1><p class="doc-description">{entry.data.description}</p></div>
+      <details class="mobile-doc-nav"><summary>Browse documentation</summary><DocsNav current={slug} /></details>
+      <div class="guide-tools">
+        <p class="eyebrow">{section}</p>
+        {project && <a class="download" href={`${base}downloads/${project}.zip`} download>
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" />
+          </svg>
+          Download app (.zip)
+        </a>}
+      </div>
+      {(files.length > 0 || sections.length > 1) && <div class="guide-jumps">
+        {project && <details>
+          <summary>Project files ({files.length})</summary>
+          <nav aria-label="Project files">
+            {files.map(file => <a href={file.url}><code>{file.name}</code></a>)}
+          </nav>
+        </details>}
+        {commands && <details class="download-help">
+          <summary>Using the ZIP</summary>
+          <div class="prose">
+            <p>Unzip the app outside the repository. Open a terminal in the <code>{project}</code> folder
+              containing <code>pubspec.yaml</code>. The files are ready, so you can skip creating them by hand.</p>
+            <p>Check the prerequisites below. {service && <><a href={`#${service.slug}`}>{service.text}</a> first. </>}
+              With Dart, Git and network access, run these commands from that folder.</p>
+            <Code code={commands} lang="sh" theme="github-dark" />
+          </div>
+        </details>}
+        {sections.length > 1 && <details class="section-jump">
+          <summary>On this page</summary>
+          <nav aria-label="On this page">
+            {sections.map(h => <a href={`#${h.slug}`}>{h.text}</a>)}
+          </nav>
+        </details>}
+      </div>}
       <article class="prose"><Content /></article>
-      <div class="doc-edit"><a href={`${repo}/edit/main/website/src/content/docs/${entry.id}.md`}>Improve this page ↗</a></div>
-      <nav class="doc-pagination" aria-label="Next and previous pages">{previous ? <a href={doc(previous.id)}><span>← Previous</span>{previous.data.title}</a> : <div />}{next && <a href={doc(next.id)}><span>Next →</span>{next.data.title}</a>}</nav>
+      <div class="doc-edit"><a href={githubSource(entry.id)}>View source on GitHub ↗</a></div>
+      {(previous || next) && <nav class="doc-pagination" aria-label="Next and previous pages">{previous ? <a href={doc(previous.slug)}><span>← Previous</span>{previous.label}</a> : <div />}{next && <a href={doc(next.slug)}><span>Next →</span>{next.label}</a>}</nav>}
     </main>
-    <aside class="docs-toc"><nav aria-label="On this page"><p class="sidebar-label">ON THIS PAGE</p><ul>{headings.filter(h => h.depth === 2).map(h => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul></nav></aside>
+    <aside class="docs-toc">{sections.length > 0 && <nav aria-label="On this page"><p class="sidebar-label">ON THIS PAGE</p><ul>{sections.map(h => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul></nav>}</aside>
   </div>
 </Base>
+
+<style>
+  .guide-tools { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: 18px; }
+  .guide-tools p { margin: 0; }
+  .download { display: inline-flex; gap: .45rem; align-items: center; border-radius: 6px; padding: 8px 13px; font-size: 13px; font-weight: 650; color: white; background: var(--teal); }
+  .download:hover { background: #00524e; }
+  .guide-jumps { display: flex; align-items: start; column-gap: 1.5rem; flex-wrap: wrap; font-size: 13px; }
+  .guide-jumps details { color: var(--teal); margin-bottom: 20px; }
+  .guide-jumps details[open] { flex-basis: 100%; min-width: 0; }
+  .download-help .prose { color: var(--ink); margin-top: 1rem; }
+  .guide-jumps summary { cursor: pointer; font-weight: 600; }
+  .guide-jumps nav { display: grid; margin: .5rem 0 0 .4rem; border-left: 2px solid var(--line); padding-left: 1rem; }
+  .guide-jumps a { padding: .35rem 0; overflow-wrap: anywhere; }
+  .guide-jumps a:hover { text-decoration: underline; }
+  @media (min-width: 1201px) { .section-jump { display: none; } }
+  @media (max-width: 680px) { .mobile-doc-nav { margin-bottom: 20px; } }
+</style>

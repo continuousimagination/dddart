@@ -7,9 +7,24 @@ class ExampleChanged extends DomainEvent<UuidValue, UuidValue> {
     required super.aggregateId,
     required this.message,
     UuidValue? eventId,
-    super.occurredAt,
+    DateTime? occurredAt,
     super.context,
-  }) : super(eventId: eventId ?? UuidValue.generate());
+  }) : super(
+          eventId: eventId ?? UuidValue.generate(),
+          // Both the stored envelope and its JSON payload use this instant.
+          occurredAt: (occurredAt ?? DateTime.now()).toUtc(),
+        );
+
+  // Older payloads may lack a time zone. Preserve their original representation
+  // so their timestamps still agree with the stored envelope during replay.
+  ExampleChanged._restored({
+    required super.aggregateId,
+    required super.eventId,
+    required super.occurredAt,
+    required super.context,
+    required this.message,
+  });
+
   final String message;
   Map<String, dynamic> toJson() => {
         'aggregateId': aggregateId.uuid,
@@ -18,7 +33,8 @@ class ExampleChanged extends DomainEvent<UuidValue, UuidValue> {
         'context': context,
         'message': message,
       };
-  static ExampleChanged fromJson(Map<String, dynamic> json) => ExampleChanged(
+  static ExampleChanged fromJson(Map<String, dynamic> json) =>
+      ExampleChanged._restored(
         aggregateId: UuidValue.fromString(json['aggregateId'] as String),
         eventId: UuidValue.fromString(json['eventId'] as String),
         occurredAt: DateTime.parse(json['occurredAt'] as String),

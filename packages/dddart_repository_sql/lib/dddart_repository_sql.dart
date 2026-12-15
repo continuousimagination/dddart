@@ -1,7 +1,7 @@
 /// dddart_repository_sql: supported DDDart application and extension APIs.
 ///
 /// Complete setup and runnable examples:
-/// https://github.com/continuousimagination/dddart/blob/main/docs/quickstarts/sqlite/README.md
+/// https://github.com/continuousimagination/dddart/blob/main/packages/dddart_repository_sql/README.md
 ///
 /// Supported imports and extension contracts:
 /// https://github.com/continuousimagination/dddart/blob/main/docs/PUBLIC_API.md

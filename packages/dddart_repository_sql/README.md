@@ -3,15 +3,15 @@
 [Supported platforms and capability boundaries](../../docs/CAPABILITIES.md) ·
 [Supported imports and extension APIs](../../docs/PUBLIC_API.md)
 
-
-Shared SQL runtime contracts and build-time helpers for DDDart adapters. This
-package is not itself a database repository. Start with the complete
+This package provides SQL runtime contracts and build-time helpers for adapter
+authors. To store an aggregate, start with the complete
 [SQLite workflow](../../docs/quickstarts/sqlite/README.md) or
 [MySQL workflow](../../docs/quickstarts/mysql/README.md), including their Git-only
 setup, generation, expected output and cleanup.
 
-The [support matrix](../../docs/CAPABILITIES.md) is authoritative for platforms and
-capabilities. [PUBLIC_API.md](../../docs/PUBLIC_API.md) inventories the imports.
+Use the corresponding adapter's `@GenerateSqliteRepository()` or
+`@GenerateMysqlRepository()` annotation on your aggregate. The shared
+`GenerateSqlRepository` marker alone does not invoke a builder.
 
 ## Runtime extension API
 
@@ -64,7 +64,7 @@ includes nullable values when replacing stored state.
 | Value | SQLite | MySQL |
 | --- | --- | --- |
 | Identity | BLOB canonical key | VARBINARY(1024) canonical key |
-| DateTime | ISO 8601 TEXT | native DATETIME |
+| DateTime | UTC ISO 8601 TEXT | UTC DATETIME at whole-second precision |
 | bool | INTEGER 0/1 | TINYINT(1) |
 | Value object | Embedded columns | Embedded columns |
 | Entity/list/collection | Generated tables and relationships for supported shapes | Generated tables and relationships; entity Set/Map shapes rejected |

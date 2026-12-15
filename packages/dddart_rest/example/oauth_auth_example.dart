@@ -13,31 +13,15 @@
 // - JWKS endpoint URL
 //
 // Run from this example directory: dart run oauth_auth_example.dart
-// Then test with a JWT from Cognito
+// Then test with an ID token from Cognito
 
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dddart/dddart.dart';
 import 'package:dddart_rest/dddart_rest.dart';
-import 'package:dddart_serialization/dddart_serialization.dart';
 import 'package:shelf/shelf.dart';
 
-import 'lib/json_serializer_support.dart';
-
-// Domain model
-class User extends AggregateRoot<UuidValue> {
-  User({
-    required super.id,
-    required this.email,
-    required this.name,
-    this.cognitoGroups = const [],
-  });
-
-  final String email;
-  final String name;
-  final List<String> cognitoGroups;
-}
+import 'lib/demo_server.dart';
 
 // Cognito JWT claims
 // These match the structure of Cognito's JWT tokens
@@ -74,34 +58,7 @@ class CognitoClaims {
       );
 }
 
-// Simple serializer for User
-class UserSerializer extends ExampleJsonSerializer<User> {
-  @override
-  User deserialize(String data, [SerializationConfig? config]) {
-    final json = jsonDecode(data) as Map<String, dynamic>;
-    return User(
-      id: UuidValue.fromString(json['id'] as String),
-      email: json['email'] as String,
-      name: json['name'] as String,
-      cognitoGroups:
-          (json['cognitoGroups'] as List?)?.cast<String>() ?? const [],
-    );
-  }
-
-  @override
-  String serialize(User aggregate, [SerializationConfig? config]) {
-    return jsonEncode({
-      'id': aggregate.id.toString(),
-      'email': aggregate.email,
-      'name': aggregate.name,
-      'cognitoGroups': aggregate.cognitoGroups,
-      'createdAt': aggregate.createdAt.toIso8601String(),
-      'updatedAt': aggregate.updatedAt.toIso8601String(),
-    });
-  }
-}
-
-void main() async {
+Future<void> main() async {
   print('Starting OAuth/Cognito auth example...\n');
 
   // Configuration - Replace with your Cognito details
@@ -118,18 +75,11 @@ void main() async {
   print('  Issuer: $issuer');
   print('  Audience: $clientId\n');
 
-  // Create repository
-  final userRepo = InMemoryRepository<User, UuidValue>();
-
-  // Seed test user (in production, users would be synced from Cognito)
-  await _seedUsers(userRepo);
-
   // Create OAuth auth handler
   final authHandler = OAuthJwtAuthHandler<CognitoClaims>(
     jwksUri: jwksUri,
     issuer: issuer,
     audience: clientId,
-    cacheDuration: const Duration(hours: 24),
     clockSkewTolerance: const Duration(seconds: 30),
     parseClaimsFromJson: CognitoClaims.fromJson,
   );
@@ -137,55 +87,18 @@ void main() async {
   // Create HTTP server
   final server = HttpServer(port: 8080);
 
-  // Register protected user resource
-  server.registerResource(
-    CrudResource<User, UuidValue, CognitoClaims>(
-      path: '/users',
-      repository: userRepo,
-      serializer: UserSerializer(),
-      authenticationHandler: authHandler,
-      queryHandlers: {
-        'me': (repo, params, skip, take, authResult) async {
-          // Return current user's data based on Cognito sub
-          if (!authResult.caller.isAuthenticated) {
-            throw Exception('Unauthorized');
-          }
-
-          final cognitoSub = authResult.caller.claims!.sub;
-
-          // Find user by Cognito sub
-          // Note: InMemoryRepository doesn't have efficient querying,
-          // so we'll just check if the user exists by ID
-          try {
-            final user = await repo.getById(UuidValue.fromString(cognitoSub));
-            return QueryResult([user], totalCount: 1);
-          } catch (e) {
-            // Auto-create user from Cognito claims
-            final newUser = User(
-              id: UuidValue.fromString(cognitoSub),
-              email: authResult.caller.claims!.email,
-              name: authResult.caller.claims!.name ??
-                  authResult.caller.claims!.email,
-              cognitoGroups: authResult.caller.claims!.cognitoGroups,
-            );
-            await repo.save(newUser);
-            return QueryResult([newUser], totalCount: 1);
-          }
-        },
-        'admins': (repo, params, skip, take, authResult) async {
-          // Only allow admins to see admin list
-          if (!authResult.caller.isAuthenticated ||
-              !authResult.caller.claims!.cognitoGroups.contains('Admins')) {
-            throw Exception('Forbidden');
-          }
-
-          // For this example, return empty list
-          // In production, you'd implement proper querying
-          return QueryResult([], totalCount: 0);
-        },
-      },
-    ),
-  );
+  // The verifier establishes identity. This route returns only the caller's
+  // signed profile. There is no writable directory of accounts or groups.
+  server.addRoute('GET', '/me', (Request request) async {
+    final result = await authHandler.authenticate(request);
+    if (!result.isAuthenticated || result.claims == null) {
+      return Response.unauthorized('A valid ID token is required.');
+    }
+    return Response.ok(
+      jsonEncode(result.claims!.toJson()),
+      headers: {'Content-Type': 'application/json'},
+    );
+  });
 
   // Register public health check
   server.addRoute('GET', '/health', (Request request) async {
@@ -197,30 +110,17 @@ void main() async {
     );
   });
 
-  await server.start();
+  await serveDemo(server.buildHandler());
 
-  print('✓ Server running on http://localhost:8080\n');
+  print('✓ Server running on $demoOrigin\n');
   print('This server validates JWTs from AWS Cognito.');
   print('No login endpoints - users authenticate through Cognito.\n');
   print('To test:');
   print(
-    '1. Get a JWT from Cognito (use the configured Cognito authorization-code login flow)',
+    '1. Get an ID token from Cognito (use the configured Cognito authorization-code login flow)',
   );
-  print('2. Make requests with the JWT:\n');
-  print('curl http://localhost:8080/users?me \\');
-  print('  -H "Authorization: Bearer <cognito_jwt_token>"');
+  print('2. Make requests with the ID token:\n');
+  print('curl $demoOrigin/me \\');
+  print('  -H "Authorization: Bearer <cognito_id_token>"');
   print('\nPress Ctrl+C to stop the server');
-}
-
-Future<void> _seedUsers(Repository<User, UuidValue> repo) async {
-  // In production, users would be synced from Cognito
-  // This is just for demonstration
-  final testUser = User(
-    id: UuidValue.fromString('00000000-0000-0000-0000-000000000123'),
-    email: 'test@example.com',
-    name: 'Test User',
-    cognitoGroups: ['Users', 'Admins'],
-  );
-
-  await repo.save(testUser);
 }

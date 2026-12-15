@@ -48,7 +48,7 @@ class Customer extends AggregateRoot<UuidValue> {
       defaultBillingAddress: defaultBillingAddress,
       id: id,
       createdAt: createdAt,
-      updatedAt: DateTime.now(),
+      updatedAt: updatedAt,
     );
   }
 
@@ -62,7 +62,7 @@ class Customer extends AggregateRoot<UuidValue> {
       defaultBillingAddress: newAddress,
       id: id,
       createdAt: createdAt,
-      updatedAt: DateTime.now(),
+      updatedAt: updatedAt,
     );
   }
 

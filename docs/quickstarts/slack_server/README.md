@@ -5,6 +5,10 @@ the caller. You can compile the server locally before connecting Slack.
 
 ## Set up the application
 
+Before creating files, run `dart --version` and `git --version`. Check the
+SDK range in the [manifest](pubspec.yaml.txt). Pub needs network access to
+fetch the pinned Git sources and hosted dependencies.
+
 Create an empty directory outside the repository with a `bin` subdirectory.
 Copy the [example pubspec](pubspec.yaml.txt) into the application as `pubspec.yaml`.
 
@@ -20,10 +24,11 @@ import 'package:dddart_rest/dddart_rest.dart';
 import 'package:dddart_webhooks/dddart_webhooks.dart';
 import 'package:dddart_webhooks_slack/dddart_webhooks_slack.dart';
 import 'package:shelf/shelf.dart';
+import 'package:shelf/shelf_io.dart' as shelf_io;
 
 Future<void> main() async {
   final secret = io.Platform.environment['SLACK_SIGNING_SECRET'];
-  if (secret == null || secret.isEmpty) {
+  if (secret == null || secret.trim().isEmpty) {
     throw StateError('Set SLACK_SIGNING_SECRET before starting the server.');
   }
 
@@ -36,13 +41,21 @@ Future<void> main() async {
     ),
     handler: (command, verification) async {
       // Translate the command into an application use case here.
-      return Response.ok('Received ${command.command} from ${command.userId}');
+      return Response.ok('Command received');
     },
   );
 
-  final server = HttpServer(port: 8080)
+  final app = HttpServer()
     ..addRoute('POST', webhook.path, webhook.handleRequest);
-  await server.start();
+  final server = await shelf_io.serve(
+    app.buildHandler(), io.InternetAddress.loopbackIPv4, 8080,
+  );
+  print('Listening on http://127.0.0.1:${server.port}${webhook.path}');
+  try {
+    await io.ProcessSignal.sigint.watch().first;
+  } finally {
+    await server.close();
+  }
 }
 ```
 <!-- /dddart-source -->
@@ -60,10 +73,14 @@ dart compile kernel bin/main.dart -o build/server.dill
 ## Receive a command from Slack
 
 Set `SLACK_SIGNING_SECRET` in the server environment and run `dart run bin/main.dart`.
-Make port 8080 reachable through a public HTTPS address. In your Slack app,
+The server listens on `127.0.0.1:8080`. Use an HTTPS proxy on the same host
+to forward only the webhook path. Preserve the body and signature headers.
+Disable logging of raw payloads and exceptions, including in the proxy.
+The [pinned packages](../../GIT_INSTALLATION.md) predate log redaction. In your Slack app,
 set the slash command’s Request URL to that address with the path
 `/webhooks/slack`. Invoke the command in a workspace where the app is
-installed. The response includes the command and the caller’s Slack user ID.
+installed. Expect the reply `Command received`.
 
-See the [Slack examples](../../../packages/dddart_webhooks_slack/example/README.md)
-for interactive messages and richer command responses.
+Stop the server with Ctrl+C. For signed requests that run locally without
+credentials, use `dart test` in the [Slack example directory](../../../packages/dddart_webhooks_slack/example/README.md).
+Those programs also handle interactive messages and richer command responses.

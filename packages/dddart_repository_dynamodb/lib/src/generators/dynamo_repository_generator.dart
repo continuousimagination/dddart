@@ -620,7 +620,7 @@ Resources:
     );
     buffer.writeln('///');
     buffer.writeln(
-      '/// This abstract class implements the base Repository<$className> methods',
+      '/// This class implements the `Repository<$className, $identityType>` methods',
     );
     buffer.writeln(
       '/// (getById, save, deleteById) and declares custom methods as abstract.',

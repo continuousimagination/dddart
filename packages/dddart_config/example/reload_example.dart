@@ -1,151 +1,80 @@
-// ignore_for_file: avoid_print
-
-import 'dart:async';
 import 'dart:io';
 
 import 'package:dddart_config/dddart_config.dart';
 
-/// Demonstrates runtime configuration reload.
-///
-/// This example shows how to:
-/// - Reload configuration from all providers
-/// - Respond to configuration changes without restarting
-/// - Handle reload failures gracefully
-/// - Use reload in long-running applications
-void main() async {
-  print('=== Configuration Reload Example ===\n');
+/// The running service reads only this immutable snapshot.
+typedef Settings = ({int port, bool verbose});
 
-  // Create a temporary config file for this example
-  final tempDirectory = await Directory.systemTemp.createTemp(
-    'dddart_config_reload_',
+Settings readSettings(Configuration source) {
+  source.validate([
+    ConfigRequirement(
+      key: 'server.port',
+      type: ConfigType.integer,
+      validator: (value) {
+        final port = value as int;
+        if (port < 1 || port > 65535) throw ArgumentError('Invalid port');
+        return port;
+      },
+    ),
+    ConfigRequirement(key: 'logging.verbose', type: ConfigType.boolean),
+  ]);
+  return (
+    port: source.getRequiredInt('server.port'),
+    verbose: source.getRequiredBool('logging.verbose'),
   );
-  final tempConfigFile = File(
-    '${tempDirectory.path}${Platform.pathSeparator}config.yaml',
-  );
-  await _writeConfigFile(tempConfigFile, version: 1);
+}
 
+/// A mutable map simulates changes to an external configuration source.
+/// Exporting a new variable in another shell cannot change a running process.
+Future<void> main() async {
+  final directory = await Directory.systemTemp.createTemp('dddart_config_');
   try {
-    // Create configuration
-    final config = Configuration([
-      EnvironmentConfigProvider(prefix: 'MYAPP'),
-      YamlConfigProvider(tempConfigFile.path),
+    final file = File.fromUri(directory.uri.resolve('config.yaml'));
+    await file.writeAsString('logging: {verbose: false}');
+    final overrides = {'MYAPP_SERVER_PORT': '8080'};
+    final source = Configuration([
+      EnvironmentConfigProvider(prefix: 'MYAPP', environment: overrides),
+      YamlConfigProvider(file.path),
     ]);
 
-    print('Initial configuration loaded:');
-    _printCurrentConfig(config);
+    var active = readSettings(source);
+    print('Initial port: ${active.port}');
 
-    print('\n=== Simulating Configuration Changes ===\n');
-
-    // Simulate a long-running application that needs to reload config
-    for (var i = 2; i <= 4; i++) {
-      print('Waiting 2 seconds before reload...');
-      await Future<void>.delayed(const Duration(seconds: 2));
-
-      print('\nUpdating configuration file (version $i)...');
-      await _writeConfigFile(tempConfigFile, version: i);
-
-      print('Reloading configuration...');
+    Future<bool> refresh() async {
       try {
-        await config.reload();
-        print('✓ Configuration reloaded successfully\n');
-        _printCurrentConfig(config);
-      } on ConfigException catch (e) {
-        print('✗ Reload failed: ${e.message}');
+        // Providers reload in order. Even if a later provider fails, earlier
+        // changes may already be visible through source.
+        await source.reload();
+        final candidate = readSettings(source);
+        active = candidate;
+        // Apply the changes to the service here, e.g. adjust its log level.
+        return true;
+      } on ConfigException {
+        print('Reload rejected. Keeping port ${active.port}.');
+        return false;
       }
     }
 
-    print('\n=== Reload with Invalid Configuration ===\n');
-
-    // Test reload with invalid YAML
-    print('Writing invalid YAML to config file...');
-    await tempConfigFile.writeAsString('invalid: yaml: content: [');
-
-    try {
-      await config.reload();
-      throw StateError('Invalid YAML unexpectedly reloaded');
-    } on ConfigException catch (e) {
-      print('✗ Caught expected error during reload:');
-      print('   ${e.message}');
+    // The port override changes, then the second provider fails to parse.
+    overrides['MYAPP_SERVER_PORT'] = '9090';
+    await file.writeAsString('logging: [');
+    if (await refresh() || active.port != 8080 || active.verbose) {
+      throw StateError('A partial reload reached the service');
     }
 
-    // Restore valid configuration
-    print('\nRestoring valid configuration...');
-    await _writeConfigFile(tempConfigFile, version: 5);
-    await config.reload();
-    print('✓ Configuration restored\n');
-    _printCurrentConfig(config);
+    // Both providers now load, but application validation rejects the port.
+    await file.writeAsString('logging: {verbose: true}');
+    overrides['MYAPP_SERVER_PORT'] = '70000';
+    if (await refresh() || active.port != 8080 || active.verbose) {
+      throw StateError('Invalid settings reached the service');
+    }
 
-    print('\n=== Reload with Environment Variables ===\n');
-
-    // Environment variables are also reloaded
-    print('Note: Environment variables are re-read from Platform.environment');
-    print('In a real application, you might update environment variables');
-    print(
-      'through a configuration management system or container orchestration.',
-    );
-    print('\nCurrent database.host: ${config.getString('database.host')}');
-    print('To override, set: export MYAPP_DATABASE_HOST=new-host.example.com');
-
-    print('\n=== Use Cases for Configuration Reload ===\n');
-    print('1. Feature flags that change without redeployment');
-    print('2. Adjusting log levels in production');
-    print('3. Updating API endpoints or timeouts');
-    print('4. Responding to configuration changes from external systems');
-    print('5. Hot-reloading settings in long-running services');
-
-    print('\n=== Best Practices ===\n');
-    print('1. Reload configuration periodically or on signal');
-    print('2. Handle reload failures gracefully (keep old config)');
-    print('3. Log configuration changes for audit trail');
-    print('4. Validate configuration after reload');
-    print('5. Consider thread safety in concurrent applications');
+    overrides['MYAPP_SERVER_PORT'] = '9090';
+    if (!await refresh() || active.port != 9090 || !active.verbose) {
+      throw StateError('Valid settings did not reach the service');
+    }
+    print('Updated port: ${active.port}, verbose logging: ${active.verbose}');
   } finally {
-    if (await tempDirectory.exists()) {
-      await tempDirectory.delete(recursive: true);
-      print('\nCleaned up temporary configuration directory.');
-    }
+    await directory.delete(recursive: true);
   }
-}
-
-/// Writes a sample configuration file with version-specific values.
-Future<void> _writeConfigFile(File file, {required int version}) async {
-  final content = '''
-# Configuration version $version
-database:
-  host: db-v$version.example.com
-  port: ${5432 + version}
-  name: myapp_v$version
-
-app:
-  version: 1.0.$version
-  debug: ${version.isEven}
-
-logging:
-  level: ${_getLogLevel(version)}
-
-api:
-  timeout: ${30 + (version * 10)}
-  retry_attempts: $version
-''';
-
-  await file.writeAsString(content);
-}
-
-/// Gets a log level based on version number.
-String _getLogLevel(int version) {
-  final levels = ['debug', 'info', 'warn', 'error'];
-  return levels[(version - 1) % levels.length];
-}
-
-/// Prints current configuration values.
-void _printCurrentConfig(Configuration config) {
-  print('Current configuration:');
-  print('  database.host: ${config.getString('database.host')}');
-  print('  database.port: ${config.getInt('database.port')}');
-  print('  database.name: ${config.getString('database.name')}');
-  print('  app.version: ${config.getString('app.version')}');
-  print('  app.debug: ${config.getBool('app.debug')}');
-  print('  logging.level: ${config.getString('logging.level')}');
-  print('  api.timeout: ${config.getInt('api.timeout')}');
-  print('  api.retry_attempts: ${config.getInt('api.retry_attempts')}');
 }

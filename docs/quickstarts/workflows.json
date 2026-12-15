@@ -95,6 +95,10 @@
           "destination": "bin/main.dart"
         },
         {
+          "source": "lib/issue.dart",
+          "destination": "lib/issue.dart"
+        },
+        {
           "source": "lib/reservation.dart",
           "destination": "lib/reservation.dart"
         },
@@ -122,7 +126,8 @@
         "guide_commands.sh"
       ],
       "javascript": [
-        "bin/main.dart"
+        "bin/main.dart",
+        "bin/identity.dart"
       ]
     },
     {
@@ -163,6 +168,62 @@
         }
       ],
       "commandsFiles": [
+        "commands.sh"
+      ]
+    },
+    {
+      "name": "reservation",
+      "packages": [
+        "dddart",
+        "dddart_json",
+        "dddart_serialization",
+        "dddart_repository_sqlite",
+        "dddart_rest"
+      ],
+      "allowedLocalPackages": [
+        "dddart",
+        "dddart_json",
+        "dddart_repository_sql",
+        "dddart_repository_sqlite",
+        "dddart_rest",
+        "dddart_serialization"
+      ],
+      "service": "none",
+      "generation": true,
+      "files": [
+        {
+          "source": "lib/reservation.dart",
+          "destination": "lib/reservation.dart"
+        },
+        {
+          "source": "lib/record.dart",
+          "destination": "lib/record.dart"
+        },
+        {
+          "source": "test/reservation_test.dart",
+          "destination": "test/reservation_test.dart"
+        },
+        {
+          "source": "lib/confirm.dart",
+          "destination": "lib/confirm.dart"
+        },
+        {
+          "source": "bin/main.dart",
+          "destination": "bin/main.dart"
+        },
+        {
+          "source": "pubspec.yaml.txt",
+          "destination": "pubspec.yaml"
+        }
+      ],
+      "runs": [
+        {
+          "path": "bin/main.dart",
+          "stdoutFile": "expected/main.txt"
+        }
+      ],
+      "commandsFiles": [
+        "setup.sh",
         "commands.sh"
       ]
     },
