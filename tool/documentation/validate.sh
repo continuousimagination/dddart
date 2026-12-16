@@ -91,11 +91,10 @@ check_sources() {
     # Compiling Dart does not check the script URL in a browser app.
     reduce ($w.files[] | select(.destination == "web/index.html")) as $page (.;
       (content($base + $page.source)) as $html |
-      require(any($commands[];
-        .[:3] == ["dart","compile","js"] and .[4] == "-o" and
-        (.[5] | startswith("web/")) and
-        (.[5] | ltrimstr("web/")) as $script |
-        ($html | contains("src=\"" + $script + "\"")));
+      require(any($commands[] | select(.[:3] == ["dart","compile","js"] and .[4] == "-o");
+        (.[5] // "") as $output |
+        ($output | startswith("web/")) and
+        ($html | contains("src=\"" + ($output | ltrimstr("web/")) + "\"")));
         $w.name + ": web/index.html must load the compiled script"))) |
   # Every included file has an executable workflow/sample owner.
   ([$meta.workflows[] as $w |
