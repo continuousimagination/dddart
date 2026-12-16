@@ -1,14 +1,18 @@
 ---
 import { getCollection } from 'astro:content';
-import { Code } from 'astro:components';
-import quickstarts from '../../../../docs/quickstarts/workflows.json';
 import Base from '../../layouts/Base.astro';
 import DocsNav from '../../components/DocsNav.astro';
-import { githubSource } from '../../lib/repository';
-import { base, doc } from '../../lib/site';
-import { exampleFiles, readQuickstart } from '../../lib/example-files';
-import { guides, publishedRoutes } from '../../lib/repository-docs';
+import GuideArticle from '../../components/GuideArticle.astro';
+import Quickstart from '../../components/Quickstart.astro';
+import InstallSelector from '../../components/InstallSelector.astro';
+import ExampleFilters from '../../components/ExampleFilters.astro';
+import ApiLinks from '../../components/ApiLinks.astro';
+import { githubSource, revision } from '../../lib/repository';
+import { doc } from '../../lib/site';
+import { apps } from '../../lib/quickstarts';
+import { activeGuide, guideLabel, guides, publishedRoutes } from '../../lib/repository-docs';
 import { readDocument } from '../../lib/documents';
+
 export async function getStaticPaths() {
   const docs = await getCollection('docs');
   return docs.map(entry => ({ params: { slug: publishedRoutes.get(entry.id)! }, props: { entry } }));
@@ -16,76 +20,68 @@ export async function getStaticPaths() {
 const { entry } = Astro.props;
 const { Content, headings, title, description, slug, section } = await readDocument(entry);
 const sections = headings.filter(heading => heading.depth === 2);
-const project = /^docs\/quickstarts\/([^/]+)\/README\.md$/.exec(entry.id)?.[1];
-const files = project ? exampleFiles.filter(file => file.projectPath === 'docs/quickstarts/' + project) : [];
-const workflow = quickstarts.workflows.find(item => item.name === project);
-const commands = workflow?.commandsFiles
-  .filter(name => name === 'setup.sh' || name === 'commands.sh')
-  .map(name => readQuickstart(`docs/quickstarts/${project}/${name}`).trimEnd()).join('\n');
-const service = workflow && workflow.service !== 'none' && sections.find(h => h.text.startsWith('Start '));
+const app = apps.find(item => item.guide === slug);
 const current = guides.findIndex(guide => guide.slug === slug);
 const previous = guides[current - 1];
 const next = current >= 0 ? guides[current + 1] : undefined;
+const parent = activeGuide(slug);
+const pkg = entry.id.match(/^packages\/([^/]+)\//)?.[1];
+const pkgGuide = pkg && publishedRoutes.get(`packages/${pkg}/README.md`);
+const sample = pkg && publishedRoutes.get(`packages/${pkg}/example/README.md`);
+const relatedApps = pkg ? apps.filter(a => a.packages.includes(pkg)) : [];
 ---
 <Base title={title} description={description}>
   <div class="docs-shell">
-    <aside class="docs-sidebar"><p class="sidebar-label">Guides</p><DocsNav current={slug} /></aside>
+    <aside class="docs-sidebar" aria-label="All guides"><p class="sidebar-label">Guides</p><DocsNav current={slug} /></aside>
     <main id="main-content" class="doc-main">
       <details class="mobile-doc-nav"><summary>Browse documentation</summary><DocsNav current={slug} /></details>
       <div class="guide-tools">
-        <p class="eyebrow">{section}</p>
-        {project && <a class="download" href={`${base}downloads/${project}.zip`} download>
-          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-            <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" />
-          </svg>
-          Download app (.zip)
-        </a>}
-      </div>
-      {(files.length > 0 || sections.length > 1) && <div class="guide-jumps">
-        {project && <details>
-          <summary>Project files ({files.length})</summary>
-          <nav aria-label="Project files">
-            {files.map(file => <a href={file.url}><code>{file.name}</code></a>)}
-          </nav>
-        </details>}
-        {commands && <details class="download-help">
-          <summary>Using the ZIP</summary>
-          <div class="prose">
-            <p>Unzip the app outside the repository. Open a terminal in the <code>{project}</code> folder
-              containing <code>pubspec.yaml</code>. The files are ready, so you can skip creating them by hand.</p>
-            <p>Check the prerequisites below. {service && <><a href={`#${service.slug}`}>{service.text}</a> first. </>}
-              With Dart, Git and network access, run these commands from that folder.</p>
-            <Code code={commands} lang="sh" theme="github-dark" />
-          </div>
-        </details>}
+        {parent !== slug ? <a href={doc(parent)}>← {guideLabel(parent)}</a> : <p class="eyebrow">{section}</p>}
         {sections.length > 1 && <details class="section-jump">
           <summary>On this page</summary>
           <nav aria-label="On this page">
             {sections.map(h => <a href={`#${h.slug}`}>{h.text}</a>)}
           </nav>
         </details>}
-      </div>}
-      <article class="prose"><Content /></article>
+      </div>
+      <GuideArticle>
+        <Content />
+        <Fragment slot="tools">
+          {app && <Quickstart app={app} sections={sections} />}
+          {slug === 'reference/git_installation' && <InstallSelector />}
+          {slug === 'examples' && <ExampleFilters />}
+          {slug === 'reference/public_api' && <ApiLinks libraries={headings.filter(h => h.depth === 3)} />}
+          {pkg && <nav class="related" aria-label="Package links">
+            {pkgGuide !== slug && <a href={doc(pkgGuide!)}>{pkg}</a>}
+            {slug === sample ? <a href={doc('examples') + '#get-the-checkout'}>Get the checkout · {revision.slice(0,7)}</a> :
+              <a href={doc('reference/git_installation') + '?package=' + pkg}>Install package</a>}
+            {sample && slug !== sample && <a href={doc(sample)}>Package examples</a>}
+            <a href={doc('reference/public_api') + '#'+ pkg + pkg + 'dart'}>Public API</a>
+          </nav>}
+        </Fragment>
+      </GuideArticle>
+      {(app || relatedApps.length > 0) && <nav aria-label="Related guides" class="related">
+        {app && <a href={doc('examples')}>All examples</a>}
+        {app && app.packages.map(name => <a href={doc(publishedRoutes.get('packages/'+name+'/README.md')!)}>{name}</a>)}
+        {relatedApps.map(a => <a href={doc(a.guide)}>{a.name.replaceAll('_',' ')} quickstart</a>)}
+      </nav>}
       <div class="doc-edit"><a href={githubSource(entry.id)}>View source on GitHub ↗</a></div>
       {(previous || next) && <nav class="doc-pagination" aria-label="Next and previous pages">{previous ? <a href={doc(previous.slug)}><span>← Previous</span>{previous.label}</a> : <div />}{next && <a href={doc(next.slug)}><span>Next →</span>{next.label}</a>}</nav>}
     </main>
-    <aside class="docs-toc">{sections.length > 0 && <nav aria-label="On this page"><p class="sidebar-label">ON THIS PAGE</p><ul>{sections.map(h => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul></nav>}</aside>
+    <aside class="docs-toc" aria-label="Guide contents">{sections.length > 0 && <nav aria-label="On this page"><p class="sidebar-label">On this page</p><ul>{sections.map(h => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul></nav>}</aside>
   </div>
 </Base>
 
 <style>
-  .guide-tools { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: 18px; }
-  .guide-tools p { margin: 0; }
-  .download { display: inline-flex; gap: .45rem; align-items: center; border-radius: 6px; padding: 8px 13px; font-size: 13px; font-weight: 650; color: white; background: var(--teal); }
-  .download:hover { background: #00524e; }
-  .guide-jumps { display: flex; align-items: start; column-gap: 1.5rem; flex-wrap: wrap; font-size: 13px; }
-  .guide-jumps details { color: var(--teal); margin-bottom: 20px; }
-  .guide-jumps details[open] { flex-basis: 100%; min-width: 0; }
-  .download-help .prose { color: var(--ink); margin-top: 1rem; }
-  .guide-jumps summary { cursor: pointer; font-weight: 600; }
-  .guide-jumps nav { display: grid; margin: .5rem 0 0 .4rem; border-left: 2px solid var(--line); padding-left: 1rem; }
-  .guide-jumps a { padding: .35rem 0; overflow-wrap: anywhere; }
-  .guide-jumps a:hover { text-decoration: underline; }
-  @media (min-width: 1201px) { .section-jump { display: none; } }
-  @media (max-width: 680px) { .mobile-doc-nav { margin-bottom: 20px; } }
+  .guide-tools, .related { display:flex; align-items:start; gap:.6rem 1rem; flex-wrap:wrap; margin-bottom:18px; font-size:.88rem; color:var(--teal); }
+  .guide-tools { justify-content:space-between; }
+  .guide-tools p { margin:0; }
+  .guide-tools a:hover, .related a:hover { text-decoration:underline; }
+  .related { margin:1.2rem 0; padding: .8rem 0; border-block:1px solid var(--line); overflow-wrap:anywhere; }
+  .section-jump summary { cursor:pointer; font-weight:600; }
+  .section-jump[open] { flex-basis:100%; }
+  .section-jump nav { display:grid; border-left:2px solid var(--line); padding-left:1rem; }
+  .section-jump a { padding:.35rem 0; overflow-wrap:anywhere; }
+  @media (min-width:1201px) { .section-jump { display:none; } }
+  @media (max-width:680px) { .mobile-doc-nav { margin-bottom:20px; } }
 </style>

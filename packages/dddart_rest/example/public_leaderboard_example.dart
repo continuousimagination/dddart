@@ -40,6 +40,8 @@ class ScoreSerializer extends ExampleJsonSerializer<Score> {
   @override
   String serialize(Score value, [SerializationConfig? config]) => jsonEncode({
         'id': value.id.uuid,
+        'createdAt': value.createdAt.toUtc().toIso8601String(),
+        'updatedAt': value.updatedAt.toUtc().toIso8601String(),
         'player': value.player,
         'points': value.points,
       });
@@ -48,6 +50,8 @@ class ScoreSerializer extends ExampleJsonSerializer<Score> {
     final value = jsonDecode(data) as Map<String, dynamic>;
     return Score(
       id: UuidValue.fromString(value['id'] as String),
+      createdAt: DateTime.parse(value['createdAt'] as String),
+      updatedAt: DateTime.parse(value['updatedAt'] as String),
       player: value['player'] as String,
       points: value['points'] as int,
     );
@@ -131,6 +135,9 @@ class ScorePolicy
             context.proposed.points <= 100,
       UpdateContext<Score, UuidValue, documents.UserClaims>() =>
         (claims?.isAdmin ?? false) &&
+            context.proposed.player == context.current.player &&
+            context.proposed.createdAt
+                .isAtSameMomentAs(context.current.createdAt) &&
             context.proposed.points >= 0 &&
             context.proposed.points <= 100,
       DeleteContext<Score, UuidValue, documents.UserClaims>() =>
@@ -163,6 +170,11 @@ Future<void> main() async {
     path: '/leaderboard',
     repository: scores,
     serializer: scoreSerializer,
+    preCreate: (score, _) => Score(
+      id: score.id,
+      player: score.player,
+      points: score.points,
+    ),
     authorizationSnapshot: snapshotScore,
     authenticationHandler: verifier,
     defaultPolicy: scorePolicy,
@@ -202,6 +214,7 @@ Future<void> main() async {
     path: '/documents',
     repository: privateDocuments,
     serializer: documents.DocumentSerializer(),
+    preCreate: documents.newDocument,
     authorizationSnapshot: documents.snapshotDocument,
     authenticationHandler: verifier,
     defaultPolicy: AccessPolicy.custom(
@@ -256,8 +269,17 @@ Future<void> main() async {
       201,
     );
     requireStatus(await client.get(uri('/leaderboard')), 200);
-    requireStatus(await client.get(uri('/leaderboard/${score.id}')), 200);
-    final correction = Score(id: score.id, player: score.player, points: 50);
+    final item = uri('/leaderboard/${score.id}');
+    final current = await client.get(item);
+    requireStatus(current, 200);
+    final stored = scoreSerializer.deserialize(current.body);
+    final correction = Score(
+      id: stored.id,
+      createdAt: stored.createdAt,
+      updatedAt: stored.updatedAt,
+      player: stored.player,
+      points: 50,
+    );
     requireStatus(
       await client.put(
         uri('/leaderboard/${score.id}'),
@@ -274,6 +296,12 @@ Future<void> main() async {
       ),
       200,
     );
+    final corrected =
+        scoreSerializer.deserialize((await client.get(item)).body);
+    if (corrected.createdAt != stored.createdAt ||
+        corrected.points != correction.points) {
+      throw StateError('Expected the corrected score with its creation time.');
+    }
     requireStatus(
       await client.delete(
         uri('/leaderboard/${score.id}'),

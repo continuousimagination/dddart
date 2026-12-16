@@ -1,6 +1,6 @@
 # dddart_config examples
 
-Use native Dart in a [DDDart checkout](../../../scripts/README.md). These
+Use native Dart in a [DDDart checkout](../../../docs/QUICKSTARTS.md#get-the-checkout). These
 programs read local settings and exit. They need no credentials or running
 services. Use test values for the `MYAPP_` and `DEMO_` environment variables.
 

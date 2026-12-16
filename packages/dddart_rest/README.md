@@ -3,11 +3,11 @@
 Native Shelf HTTP resources with typed identities, JSON serialization, optional
 authentication and per-operation authorization.
 
-[Public server/client quickstart](../../docs/quickstarts/rest/README.md) ·
+[HTTP server/client quickstart](../../docs/quickstarts/rest/README.md) ·
 [Complete example programs](example/README.md) · [Public API](lib/dddart_rest.dart)
 
-Start with the public quickstart to serve a note on a loopback port and read it
-without a token. Add a verifier when an operation needs to know who is calling.
+Start with the quickstart to read a note on loopback without a token,
+see an anonymous edit rejected and update the note as an authenticated writer.
 For your next step, choose [routing and queries](#http-and-query-behavior),
 [conditional requests](#conditional-requests) or
 [device login](../dddart_rest_client/example/README.md#try-a-complete-device-login).
@@ -117,8 +117,12 @@ before commit, the CAS rejects the operation: 409 for an implicit policy conditi
 or 412 for a client-supplied condition. Reload and make a new authorization decision;
 the framework never retries with old permission and a new token. Ownership and
 tenant transfer are application policy, not framework-defined roles or immutable
-fields. The example checks stored ownership and explicitly permits administrator
-transfers while rejecting ordinary owner/tenant reassignment.
+fields. The [document example](example/README.md#compare-query-and-item-permissions)
+permits administrator transfers while rejecting ordinary owner reassignment.
+Its PUT takes a full snapshot. The client preserves the ID and creation time
+and the server verifies them. For actions like
+[confirming a booking](../../docs/quickstarts/reservation/README.md#4-save-before-publishing),
+a command route can accept just the ID and let the aggregate decide what changes.
 
 POST is create-only. It authorizes the final `preCreate` proposal and uses atomic
 create-if-absent when available. An existing identity returns 409 (412 with explicit

@@ -1,8 +1,9 @@
 # dddart_rest examples
 
 Start with the leaderboard to see an anonymous read, a rejected write, and
-a successful submission. Run these commands from the root of a DDDart
-checkout using the [example pubspec](pubspec.yaml).
+a successful submission. Run these commands from the
+[checkout root](../../../docs/QUICKSTARTS.md#get-the-checkout) using the
+[example pubspec](pubspec.yaml).
 
 ```sh
 cd packages/dddart_rest/example
@@ -29,7 +30,7 @@ time. All data and signing keys created by the examples disappear on exit.
 | [main.dart](main.dart) | Local server, curl | Five seeded users. The first-name filter below returns two matching rows. |
 | [custom_routes_example.dart](custom_routes_example.dart) | Local server, curl | `GET /health` returns `healthy` and `POST /events` acknowledges a request alongside the CRUD API. |
 | [self_hosted_auth_example.dart](self_hosted_auth_example.dart) | Local server and [device CLI](../../dddart_rest_client/example/README.md) | Sign in as Alice or Bob and view only the signed-in profile. The CLI writes a local credential file until logout. |
-| [authorization_example.dart](authorization_example.dart) | Local server, curl | Follow the printed commands to compare a filtered page with a denied item read, then try owner and admin edits. |
+| [authorization_example.dart](authorization_example.dart) | Local server, curl and jq | Follow the printed commands to compare a filtered page with a denied item read, then try owner and admin edits. |
 | [oauth_auth_example.dart](oauth_auth_example.dart) | Cognito user pool, region and app client ID | Set the three constants in the file. `GET /me` requires a Cognito ID token with `sub` and `email`. Verification fetches public keys from the configured provider. |
 
 ## Query a collection
@@ -58,3 +59,13 @@ collection to documents she may see. Filtering by Bob's ID therefore returns
 200, `[]` and `X-Total-Count: 0`. A direct read of Bob's private document
 returns 403. The [policy](authorization_example.dart) checks ownership against
 the stored document before permitting edits.
+
+Use the printed `curl` and `jq` pipeline to GET a document, change its title
+and content and PUT the complete snapshot. Compare `createdAt` before and
+after the edit. The server sets it on creation and refuses changes, even by
+an administrator. The repository refreshes `updatedAt` on save. An owner
+may also change `isPublic`. Only an administrator may transfer ownership.
+
+Run `dart test` to verify these [timestamp checks](test/http_examples_test.dart).
+For a narrower API, the [reservation command](../../../docs/quickstarts/reservation/README.md#4-save-before-publishing)
+accepts only the ID and makes the change on the server.

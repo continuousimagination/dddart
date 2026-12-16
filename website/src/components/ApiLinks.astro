@@ -1,0 +1,59 @@
+---
+import { declarations } from '../lib/declarations';
+interface Props { libraries: {slug:string; text:string}[] }
+const { libraries } = Astro.props;
+---
+<section aria-label="API lookup" class="api-index">
+  <details>
+    <summary>Jump to a public library ({libraries.length})</summary>
+    <nav aria-label="Public libraries">
+      {libraries.map(lib => <a href={`#${lib.slug}`}>{lib.text}</a>)}
+    </nav>
+  </details>
+  <details id="types">
+    <summary>Browse type declarations ({declarations.length})</summary>
+    <p>Use the public import shown beside each type. Follow its name to read the declaration on GitHub.</p>
+    <label>Filter by type or package <input type="search" autocomplete="off" /></label>
+    <small role="status"></small>
+    <ul>{declarations.map(d => <li id={d.id}><a href={d.href}>{d.name}</a> <code>package:{d.uri}</code></li>)}</ul>
+  </details>
+</section>
+<style>
+  .api-index { margin: 20px 0; background:white; border: 1px solid var(--line); border-radius:8px; }
+  details { padding: .8rem 1rem; }
+  details+details { border-top: 1px solid var(--line); }
+  summary { color:var(--teal);cursor:pointer;font-weight:650; }
+  nav { display:grid; overflow-wrap:anywhere; }
+  p,label,nav { margin-top:.8rem; }
+  input { display:block; padding:.4rem; width:100%; border:1px solid var(--muted); border-radius:4px; }
+  ul { padding:0; list-style:none; }
+  li { border-top:1px solid var(--line); padding:.5rem 0; overflow-wrap:anywhere; }
+  li:target { background:#edf1df; }
+  code { display:block; width:fit-content; }
+</style>
+<script>
+  const types = document.querySelector<HTMLDetailsElement>('#types')!;
+  const input = types.querySelector('input')!;
+  const rows = [...types.querySelectorAll('li')];
+  function filterTypes() {
+    const term = input.value.toLowerCase().trim();
+    let count = 0;
+    for (const row of rows) {
+      row.hidden = !row.textContent?.toLowerCase().includes(term);
+      if (!row.hidden) count++;
+    }
+    types.querySelector('small')!.textContent = count + ' matching declarations';
+  }
+  input.addEventListener('input', filterTypes);
+  function revealType() {
+    const target = document.getElementById(location.hash.slice(1));
+    if (target && types.contains(target)) {
+      types.open = true;
+      input.value = '';
+      filterTypes();
+      target.scrollIntoView();
+    }
+  }
+  window.addEventListener('hashchange', revealType);
+  revealType();
+</script>

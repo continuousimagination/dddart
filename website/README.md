@@ -12,14 +12,19 @@ From this directory:
 npm ci
 ASTRO_TELEMETRY_DISABLED=1 npm run dev
 ASTRO_TELEMETRY_DISABLED=1 npm run check
+npm run check:browser
+npm run check:apps
 ```
 
 Follow the printed local URL under `/dddart/`. Use `npm run preview` for the
 built site. The check builds the site, verifies links, anchors, metadata,
 assets and search data, and runs the site checker regression tests. It uses
 Bash, jq and `xmllint` (on Ubuntu, install `libxml2-utils`).
-[Documentation validation](../tool/documentation/README.md) checks that Dart
-examples still work.
+The two additional checks use installed Chrome. The first checks search,
+navigation and mobile layouts against the build. The second runs the core and
+IndexedDB ZIPs in temporary directories, using the Dart SDK, Git and network
+access. [Documentation validation](../tool/documentation/README.md) checks
+the remaining workflows.
 
 ## Edit a guide
 
@@ -41,6 +46,22 @@ Document URLs follow the repository paths, with
 [explicit routes](src/lib/route-overrides.json) for established shorter URLs.
 The [documentation contributor guide](../tool/documentation/README.md) explains
 how to include and check runnable examples.
+
+## Keep the reader tools in sync
+
+The homepage definition comes from the root README. The order preview comes
+from the actual place method. Keep the two catalog tables in the
+[examples guide](../docs/QUICKSTARTS.md) in sync with the standalone and
+checkout projects. Put the guide link in the second column and requirements
+in the third. The download panel reads its SDK and Git revision from the
+project manifest and shows the first run's commands and expected output.
+
+The install selector reads the same [dependency graph](../tool/documentation/dependencies.sh)
+as the CLI. Its [browser helper](src/lib/install.ts) supplies the choice labels.
+The [search index](src/pages/search-index.json.ts) takes its names and sections
+from the guides, adds incoming link labels and includes short task synonyms.
+The type browser reads the [public export inventory](../docs/PUBLIC_API.md)
+and links to named declarations at the source revision used for the build.
 
 ## Browse example source
 

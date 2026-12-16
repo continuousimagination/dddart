@@ -31,3 +31,16 @@ export function sectionFor(source: string) {
   return guides.find(guide => guide.slug === slug)?.section
     ?? (source.startsWith('packages/') ? 'Package reference' : 'Reference');
 }
+
+export function activeGuide(slug: string) {
+  if (guides.some(item => item.slug === slug)) return slug;
+  if (slug.includes('/example') || slug.startsWith('reference/quickstarts/')) return 'examples';
+  if (slug.startsWith('packages/')) return 'packages';
+  if (slug === 'reference/conditional_writes') return 'repositories';
+  if (slug === 'reference/serialization') return 'serialization';
+  return 'overview';
+}
+
+export function guideLabel(slug: string) {
+  return guides.find(item => item.slug === slug)!.label;
+}

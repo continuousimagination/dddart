@@ -1,6 +1,6 @@
 # dddart_events_distributed examples
 
-Use native Dart in a [DDDart checkout](../../../scripts/README.md). Start with
+Use native Dart in a [DDDart checkout](../../../docs/QUICKSTARTS.md#get-the-checkout). Start with
 HTTP polling. The example creates an in-memory server on a temporary loopback
 port and supplies local credentials. No AWS account or database is needed.
 

@@ -17,6 +17,7 @@
     "docs/quickstarts/configuration/README.md": "current",
     "docs/quickstarts/core/README.md": "current",
     "docs/quickstarts/dynamodb/README.md": "current",
+    "docs/quickstarts/indexeddb/README.md": "current",
     "docs/quickstarts/json/README.md": "current",
     "docs/quickstarts/mongodb/README.md": "current",
     "docs/quickstarts/mysql/README.md": "current",

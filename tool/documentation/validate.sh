@@ -87,7 +87,15 @@ check_sources() {
     require(same([$commands[]|select(length == 3 and .[:2] == ["dart","run"])|.[2]]; [$w.runs[].path]);
             $w.name + ": run commands and expected-output inventory disagree") |
     require(same([$commands[]|select(.[:2] == ["dart","compile"])|.[3]]; $w.compile // []);
-            $w.name + ": compile commands and coverage inventory disagree")) |
+            $w.name + ": compile commands and coverage inventory disagree") |
+    # Compiling Dart does not check the script URL in a browser app.
+    reduce ($w.files[] | select(.destination == "web/index.html")) as $page (.;
+      (content($base + $page.source)) as $html |
+      require(any($commands[] | select(.[:3] == ["dart","compile","js"] and .[4] == "-o");
+        (.[5] // "") as $output |
+        ($output | startswith("web/")) and
+        ($html | contains("src=\"" + ($output | ltrimstr("web/")) + "\"")));
+        $w.name + ": web/index.html must load the compiled script"))) |
   # Every included file has an executable workflow/sample owner.
   ([$meta.workflows[] as $w |
       ($w.files[].source, $w.commandsFiles[], $w.runs[].stdoutFile) |

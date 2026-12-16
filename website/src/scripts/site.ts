@@ -1,3 +1,5 @@
+import { rank, type SearchEntry } from '../lib/search';
+
 const menu = document.querySelector<HTMLButtonElement>('.mobile-toggle');
 const navigation = document.querySelector('#site-navigation');
 menu?.addEventListener('click', () => {
@@ -17,9 +19,18 @@ document.querySelectorAll<HTMLPreElement>('pre').forEach(pre => {
   const button = document.createElement('button');
   button.className = 'copy-code';
   button.textContent = 'Copy';
-  button.setAttribute('aria-label', 'Copy code to clipboard');
+  const wrap = document.createElement('button');
+  wrap.className = 'wrap-code';
+  wrap.textContent = 'Wrap';
+  wrap.setAttribute('aria-pressed', 'false');
+  wrap.addEventListener('click', () => {
+    wrap.setAttribute('aria-pressed', String(pre.classList.toggle('wrapped')));
+  });
+  const actions = document.createElement('div');
+  actions.className = 'code-actions';
+  actions.append(wrap, button);
   button.setAttribute('aria-live', 'polite');
-  wrapper.append(button);
+  wrapper.append(actions);
   button.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(code.textContent ?? '');
@@ -36,12 +47,14 @@ document.querySelectorAll<HTMLPreElement>('pre').forEach(pre => {
   });
 });
 
-document.querySelectorAll('.prose table').forEach(table => {
+document.querySelectorAll<HTMLTableElement>('.prose table').forEach((table,i) => {
   const wrapper = document.createElement('div');
   wrapper.className = 'table-wrap';
-  wrapper.tabIndex = 0;
-  wrapper.setAttribute('role', 'region');
-  wrapper.setAttribute('aria-label', 'Scrollable comparison table');
+  const heading = [...document.querySelectorAll('article h2, article h3')]
+    .filter(h => h.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
+  table.setAttribute('aria-label', (heading?.textContent ?? 'Comparison') + ' · Table ' + (i+1));
+  const labels = [...table.querySelectorAll('th')].map(th => th.textContent?.trim() ?? '');
+  table.querySelectorAll('td').forEach(td => td.dataset.label = labels[td.cellIndex]);
   table.before(wrapper);
   wrapper.append(table);
 });
@@ -69,7 +82,6 @@ tabs.forEach((tab, index) => {
   });
 });
 
-type SearchEntry = { title: string; heading?: string; description: string; section: string; url: string; text: string };
 const dialog = document.querySelector<HTMLDialogElement>('.search-dialog')!;
 const input = document.querySelector<HTMLInputElement>('#docs-search')!;
 const results = document.querySelector<HTMLUListElement>('.search-results')!;
@@ -79,39 +91,52 @@ let loading: Promise<void> | undefined;
 let selected = -1;
 let previousFocus: HTMLElement | null = null;
 
-function search() {
-  const words = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  results.replaceChildren(); selected = -1;
-  if (!words.length) { status.textContent = 'Type to search the documentation.'; return; }
-  const matches = index.map(entry => {
-    const title = `${entry.title} ${entry.heading ?? ''}`.toLowerCase();
-    const summary = `${entry.description} ${entry.section}`.toLowerCase();
-    const text = (entry.text ?? '').toLowerCase();
-    // A task query should find the walkthrough before files named after the model.
-    let score = 0;
-    for (const word of words) {
-      if (title.includes(word)) score += entry.heading ? 20 : 10;
-      else if (summary.includes(word)) score += 4;
-      else if (text.includes(word)) score += 1;
-      else return { entry, score: 0 };
+const more = dialog.querySelector<HTMLButtonElement>('.more-results')!;
+const shortcut = document.querySelector<HTMLElement>('.search-trigger kbd')!;
+if (/Mac|iPhone|iPad/.test(navigator.platform)) shortcut.dataset.key = '⌘ K';
+
+function search(all = false) {
+  results.replaceChildren();
+  selected = -1;
+  more.hidden = true;
+  if (!input.value.trim()) { status.textContent = 'Type to search the documentation.'; return; }
+  const matches = rank(index, input.value);
+  const limit = 8;
+  more.hidden = all || matches.length <= limit;
+  status.textContent = !matches.length ? 'No matches. Try “repository”, “events”, or “install”.'
+    : (more.hidden ? matches.length : 'Showing 8 of ' + matches.length) + ' matching ' + (matches.length === 1 ? 'page' : 'pages');
+  const visible = all ? matches : matches.slice(0, limit);
+  // Keep the strongest result first, even for an exact filename or package name.
+  for (const group of new Set(visible.map(item => item.group))) {
+    const groupTitle = document.createElement('li');
+    groupTitle.className = 'result-group';
+    groupTitle.textContent = group;
+    results.append(groupTitle);
+    for (const item of visible.filter(item => item.group === group)) {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = item.url;
+      const title = document.createElement('strong');
+      title.textContent = item.title;
+      const description = document.createElement('span');
+      description.textContent = item.description;
+      const section = document.createElement('small');
+      section.textContent = item.section;
+      a.append(section, title, description);
+      li.append(a);
+      results.append(li);
     }
-    return { entry, score };
-  }).filter(match => match.score > 0).sort((a, b) => b.score - a.score);
-  status.textContent = matches.length > 8 ? `Showing 8 of ${matches.length} matching pages`
-    : matches.length ? `${matches.length} matching ${matches.length === 1 ? 'page' : 'pages'}`
-    : 'No matches. Try “repository”, “events”, or “install”.';
-  matches.slice(0, 8).forEach(({ entry }) => {
-    const li = document.createElement('li'); const a = document.createElement('a');
-    const title = document.createElement('strong'); const description = document.createElement('span');
-    a.href = entry.url; title.textContent = entry.title; description.textContent = entry.description;
-    const section = document.createElement('small');
-    section.textContent = entry.section;
-    a.append(section, title, description); li.append(a); results.append(li);
-  });
+  }
+  results.scrollTop = 0;
 }
+more.addEventListener('click', () => { search(true); input.focus(); });
+results.addEventListener('click', e => {
+  if ((e.target as Element).closest('a')) dialog.close();
+});
 
 async function openSearch() {
   previousFocus = document.activeElement as HTMLElement;
+  if (menu?.getAttribute('aria-expanded') === 'true') menu.click();
   if (!dialog.open) dialog.showModal();
   input.focus();
   if (!loading) {
@@ -128,12 +153,15 @@ async function openSearch() {
   if (index.length) search();
 }
 document.querySelectorAll('[data-search-open]').forEach(button => button.addEventListener('click', openSearch));
-dialog.addEventListener('close', () => previousFocus?.focus());
+dialog.addEventListener('close', () => {
+  const fallback = [...document.querySelectorAll<HTMLElement>('[data-search-open]')].find(el => el.offsetWidth);
+  (previousFocus && previousFocus !== document.body && previousFocus.isConnected ? previousFocus : fallback)?.focus({ preventScroll: true });
+});
 dialog.addEventListener('click', event => {
   const bounds = dialog.getBoundingClientRect();
   if (event.target === dialog && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)) dialog.close();
 });
-input.addEventListener('input', search);
+input.addEventListener('input', () => search());
 dialog.querySelector('form')?.addEventListener('submit', event => {
   // Enter in the search field opens the selected result; the close button submits normally.
   if ((event as SubmitEvent).submitter) return;
@@ -157,6 +185,11 @@ input.addEventListener('keydown', event => {
   links[selected].scrollIntoView({ block: 'nearest' });
 });
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && dialog.open) {
+    event.preventDefault();
+    dialog.close();
+    return;
+  }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault(); dialog.open ? dialog.close() : openSearch();
   }

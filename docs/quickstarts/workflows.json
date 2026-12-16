@@ -35,6 +35,10 @@
         {
           "source": "bin/identity.dart",
           "destination": "bin/identity.dart"
+        },
+        {
+          "source": "bin/check_dddart.dart",
+          "destination": "bin/check_dddart.dart"
         }
       ],
       "runs": [
@@ -57,11 +61,16 @@
         {
           "path": "bin/identity.dart",
           "stdoutFile": "expected/identity.txt"
+        },
+        {
+          "path": "bin/check_dddart.dart",
+          "stdoutFile": "expected/check_dddart.txt"
         }
       ],
       "commandsFiles": [
         "commands.sh",
-        "guide_commands.sh"
+        "guide_commands.sh",
+        "install_commands.sh"
       ],
       "javascript": [
         "bin/main.dart"
@@ -172,6 +181,42 @@
       ]
     },
     {
+      "name": "indexeddb",
+      "packages": [
+        "dddart",
+        "dddart_repository_indexeddb"
+      ],
+      "allowedLocalPackages": [
+        "dddart",
+        "dddart_serialization",
+        "dddart_repository_indexeddb"
+      ],
+      "service": "none",
+      "generation": false,
+      "files": [
+        {
+          "source": "pubspec.yaml.txt",
+          "destination": "pubspec.yaml"
+        },
+        {
+          "source": "web/index.html",
+          "destination": "web/index.html"
+        },
+        {
+          "source": "web/main.dart",
+          "destination": "web/main.dart"
+        }
+      ],
+      "runs": [],
+      "compile": [
+        "web/main.dart"
+      ],
+      "coverage": "Compile-only. Open the app in a browser to verify that the note survives a refresh.",
+      "commandsFiles": [
+        "commands.sh"
+      ]
+    },
+    {
       "name": "reservation",
       "packages": [
         "dddart",
@@ -214,17 +259,26 @@
         {
           "source": "pubspec.yaml.txt",
           "destination": "pubspec.yaml"
+        },
+        {
+          "source": "bin/publish.dart",
+          "destination": "bin/publish.dart"
         }
       ],
       "runs": [
         {
           "path": "bin/main.dart",
           "stdoutFile": "expected/main.txt"
+        },
+        {
+          "path": "bin/publish.dart",
+          "stdoutFile": "expected/publish.txt"
         }
       ],
       "commandsFiles": [
         "setup.sh",
-        "commands.sh"
+        "commands.sh",
+        "publish.sh"
       ]
     },
     {

@@ -1,5 +1,5 @@
 ---
-import { navigation } from '../lib/repository-docs';
+import { navigation, activeGuide } from '../lib/repository-docs';
 import { doc } from '../lib/site';
 interface Props { current: string; }
 const { current } = Astro.props;
@@ -7,7 +7,7 @@ const { current } = Astro.props;
 <nav aria-label="Documentation">
   {Object.entries(navigation).map(([section, entries]) => (
     <div class="docs-nav-group"><h2>{section}</h2><ul>
-      {entries.map(guide => <li><a href={doc(guide.slug)} aria-current={current === guide.slug ? 'page' : undefined}>{guide.label}</a></li>)}
+      {entries.map(guide => <li><a href={doc(guide.slug)} aria-current={current === guide.slug ? 'page' : activeGuide(current) === guide.slug ? 'location' : undefined}>{guide.label}</a></li>)}
     </ul></div>
   ))}
 </nav>

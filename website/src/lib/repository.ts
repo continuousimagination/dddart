@@ -10,7 +10,7 @@ export function git(...args: string[]) {
   return execFileSync('git', args, { cwd: repositoryRoot, encoding: 'utf8' });
 }
 
-const revision = process.env.DDDART_SOURCE_REVISION || git('rev-parse', 'HEAD').trimEnd();
+export const revision = process.env.DDDART_SOURCE_REVISION || git('rev-parse', 'HEAD').trimEnd();
 
 export function githubSource(source: string, kind: 'blob' | 'tree' = 'blob') {
   return `${repo}/${kind}/${revision}/${source.split('/').map(encodeURIComponent).join('/')}`;

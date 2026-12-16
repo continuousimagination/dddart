@@ -43,11 +43,24 @@ change the meaning of a local timestamp.
 
 ## Publish after persistence
 
-Generated repositories accept an optional `eventPublisher: client.publisher`.
-Use a single publication hook. Implementations that handle their own
-persistence can use the [core save and publication contract](../packages/dddart/DOMAIN_EVENTS_GUIDE.md),
-including capturing the pending batch before awaiting the save and
-acknowledging only accepted occurrences.
+When the saved aggregate also raised the events, configure the generated
+repository with `eventPublisher: client.publisher`. The repository can
+only capture events on the object it saves.
+
+The [reservation service](quickstarts/reservation/README.md#4-save-before-publishing)
+saves a `ReservationRecord`, while the pending event lives on `Reservation`.
+Run the [publisher variation](quickstarts/reservation/README.md#6-retry-a-remote-publication)
+to see `saveWithEvents` capture the reservation's batch and persist the
+record in its callback. A stale save never reaches the publisher. A lost
+publication reply leaves the original event available for retry on that
+same reservation.
+
+Replace the simulated publisher with `client.publisher` after registering
+the confirmation event and its aggregate kind. Keep the reservation
+unchanged until each captured occurrence is accepted. Retry just the
+pending publication, preserving its event ID and time. Use a single
+[publication hook](../packages/dddart/DOMAIN_EVENTS_GUIDE.md#persistence-and-acknowledgment)
+so the service and repository cannot send the same batch twice.
 
 A successful publish means the server accepted the event. It does not wait
 for all consumers to finish. `RetryingEventPublisher` retries classified

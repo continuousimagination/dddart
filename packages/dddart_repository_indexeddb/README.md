@@ -4,6 +4,11 @@ Persist detached aggregate snapshots in native browser IndexedDB. The adapter
 implements `Repository<T, I>` and the optional `ConditionalRepository<T, I>`
 contract for atomic writes across records in one database.
 
+Try the [standalone browser app](../../docs/quickstarts/indexeddb/README.md)
+to save a note, refresh the page, and load it again. It uses the native
+browser factory and a handwritten JSON codec. No checkout or generator is
+required.
+
 ## Save and reopen a note in Chrome
 
 Install Dart and Chrome, then run the

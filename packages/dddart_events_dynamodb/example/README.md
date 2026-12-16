@@ -1,6 +1,6 @@
 # dddart_events_dynamodb examples
 
-Use native Dart in a [DDDart checkout](../../../scripts/README.md). Start
+Use native Dart in a [DDDart checkout](../../../docs/QUICKSTARTS.md#get-the-checkout). Start
 [DynamoDB Local](../../../docs/quickstarts/dynamodb/README.md#start-dynamodb-local)
 on localhost port 8000 and wait for it to be ready. No AWS account is needed.
 

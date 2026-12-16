@@ -14,7 +14,7 @@ save the following as `bin/repository.dart` and run
 import 'package:dddart/dddart.dart';
 
 class Note extends AggregateRoot<UuidValue> {
-  Note({required this.title, UuidValue? id})
+  Note({required this.title, UuidValue? id, super.createdAt, super.updatedAt})
       : super(id: id ?? UuidValue.generate());
 
   final String title;
@@ -25,6 +25,7 @@ Future<String> readTitle(
   UuidValue id,
 ) async {
   final note = await notes.getById(id);
+  if (note.id != id) throw StateError('Expected the saved note ID');
   return note.title;
 }
 
@@ -40,6 +41,7 @@ Future<void> main() async {
 ```
 <!-- /dddart-source -->
 
+Expect `Ship the first version`. The application deletes the note and exits.
 The function reads through the same interface regardless of storage. The
 in-memory implementation retains references, which works for a simple test
 or prototype. It does not simulate database isolation or durable storage.
@@ -47,20 +49,23 @@ or prototype. It does not simulate database isolation or durable storage.
 ## Generate a SQLite repository
 
 The [SQLite quickstart](../quickstarts/sqlite/README.md)
-creates a generated repository for a note. It includes the native library
-prerequisite, model annotations, build commands, schema setup, and the complete
-program. Use the SQLite adapter in a native Dart or Flutter process.
+saves the same `Note` to a temporary file. It closes the connection, opens a
+new one and calls the same `readTitle` function. Only the application setup
+needs to know which repository it uses. The SQLite model adds annotations
+and a generated part. Use the adapter in a native Dart or Flutter process.
 
 The generator implements CRUD. For a domain query, define an interface with
-the method you need, then implement the method on the generated base. The
-[custom repository example](../../packages/dddart_repository_sqlite/example/lib/custom_user_repository_impl.dart)
-shows the handwritten query and how it shares the model's Dart library and
-generated part. Use parameters for input values, and define ordering and
-bounds as part of the application query.
+the method you need, then implement the method on the generated base. In the
+[SQLite checkout examples](../../packages/dddart_repository_sqlite/example/README.md),
+follow the setup commands and run `dart run custom_repository_example.dart`.
+Start with the [interface and model](../../packages/dddart_repository_sqlite/example/lib/custom_user.dart).
+The [handwritten query](../../packages/dddart_repository_sqlite/example/lib/custom_user_repository_impl.dart)
+shares that library and its generated part. It uses a parameter for the
+limit and sorts by name and ID. Expect `Active users: Ari, Sam`.
 
 ## Choose storage for the runtime
 
-- Use [native IndexedDB](../../packages/dddart_repository_indexeddb/README.md)
+- Use [native IndexedDB](../quickstarts/indexeddb/README.md)
   for browser persistence. Supply the browser factory and your codecs.
 - Use [a server database](../CAPABILITIES.md#store-and-retrieve-aggregates)
   when trusted services own persistence. The adapter guide compares relational

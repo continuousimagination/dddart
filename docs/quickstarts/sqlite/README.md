@@ -1,10 +1,12 @@
 # SQLite persistence
 
-Generate a note repository and store it in an in-memory SQLite database.
+Save a note to a SQLite file, close the database, and read the same note
+through a new connection. This uses the same `Note.title` and `readTitle`
+as the [in-memory lesson](../../guides/repositories.md#start-in-memory).
 
 This supplied SQLite adapter uses native FFI. Run on a native Dart VM with the
 SQLite shared library available (macOS includes it; on Ubuntu install `libsqlite3-0`).
-It does not run in a browser. The in-memory database is discarded when closed.
+For browser storage, try the [IndexedDB app](../indexeddb/README.md).
 
 ## Set up the application
 
@@ -24,7 +26,10 @@ Copy the [example pubspec](pubspec.yaml.txt) into the application as `pubspec.ya
 
 ## Add the application files
 
-Start with the note the application will store. Save as `lib/note.dart`:
+Start with the note the application will store. Add annotations so the
+builders generate both the serializer and the repository. The constructor
+accepts an existing ID and timestamps to restore a saved note.
+Save as `lib/note.dart`.
 
 <!-- dddart-source: docs/quickstarts/sqlite/lib/note.dart -->
 ```dart
@@ -40,37 +45,70 @@ part 'note.g.dart';
 @Serializable()
 @GenerateSqliteRepository(tableName: 'quickstart_notes')
 class Note extends AggregateRoot<UuidValue> {
-  Note({required this.text, UuidValue? id, super.createdAt, super.updatedAt})
+  Note({required this.title, UuidValue? id, super.createdAt, super.updatedAt})
       : super(id: id ?? UuidValue.generate());
-  final String text;
+
+  final String title;
 }
 ```
 <!-- /dddart-source -->
 
-Save as `bin/main.dart`:
+Save this as `bin/main.dart`. The generated `NoteSqliteRepository` implements
+the same repository interface. The reader needs only that interface and
+the ID of the saved note.
 
 <!-- dddart-source: docs/quickstarts/sqlite/bin/main.dart -->
 ```dart
+import 'dart:io';
+
+import 'package:dddart/dddart.dart';
 import 'package:dddart_repository_sqlite/dddart_repository_sqlite.dart';
 
 import '../lib/note.dart';
 
-Future<void> main() async {
-  final connection = SqliteConnection.memory();
-  await connection.open();
+Future<String> readTitle(
+  Repository<Note, UuidValue> notes,
+  UuidValue id,
+) async {
+  final note = await notes.getById(id);
+  if (note.id != id) throw StateError('Expected the saved note ID');
+  return note.title;
+}
+
+Future<void> saveNote(String path, Note note) async {
+  final writer = SqliteConnection.file(path);
+  await writer.open();
   try {
-    final repository = NoteSqliteRepository(connection);
+    final repository = NoteSqliteRepository(writer);
     await repository.createTables();
-    final note = Note(text: 'hello');
     await repository.save(note);
-    final restored = await repository.getById(note.id);
-    if (restored.id != note.id || restored.text != note.text) {
-      throw StateError('The saved note did not round trip');
-    }
-    print('hello: persisted');
-    await repository.deleteById(note.id);
   } finally {
-    await connection.close();
+    await writer.close();
+  }
+}
+
+Future<void> main() async {
+  final directory = await Directory.systemTemp.createTemp('dddart-note-');
+  final path = directory.uri.resolve('notes.db').toFilePath();
+  try {
+    final note = Note(title: 'Ship the first version');
+    await saveNote(path, note);
+
+    final reader = SqliteConnection.file(path);
+    await reader.open();
+    try {
+      final notes = NoteSqliteRepository(reader);
+      final title = await readTitle(notes, note.id);
+      if (title != note.title) {
+        throw StateError('The note title changed after reopening SQLite');
+      }
+      print(title);
+      print('Same note after reopening SQLite');
+    } finally {
+      await reader.close();
+    }
+  } finally {
+    await directory.delete(recursive: true);
   }
 }
 ```
@@ -90,13 +128,17 @@ Expected output:
 
 <!-- dddart-source: docs/quickstarts/sqlite/expected/main.txt -->
 ```text
-hello: persisted
+Ship the first version
+Same note after reopening SQLite
 ```
 <!-- /dddart-source -->
 
-The note was loaded by ID from SQLite. This example opens an in-memory database.
-To keep it after the process exits, use `SqliteConnection.file('notes.db')` and
-omit the demo’s `deleteById` call. See the [SQLite guide](../../../packages/dddart_repository_sqlite/README.md).
+The reader opens the file after the writer closes it. It checks the ID and
+title, then the app closes the reader and deletes its temporary directory.
+For a long-lived application, choose a stable file location, keep the note's
+ID for future lookups, and leave the file in place. See the
+[SQLite guide](../../../packages/dddart_repository_sqlite/README.md) for
+schema and connection management.
 
-Try the [reservation walkthrough](../reservation/README.md) to close a file,
-reopen it and verify that the same rule still holds on a fresh instance.
+Try the [reservation walkthrough](../reservation/README.md) to check that
+a domain rule still holds after reloading an aggregate.

@@ -1,6 +1,6 @@
 # Supported public API
 
-See the [support matrix](CAPABILITIES.md) for runtime prerequisites and capability limits.
+Find the import for a task, check which contracts you can extend and look up a library’s exported types. See the [support matrix](CAPABILITIES.md) for runtime requirements.
 
 The 1.0 baseline names the intended compatibility contract for the public
 surface. Package manifests still identify individual 0.x builds. Use a

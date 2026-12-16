@@ -1,80 +1,106 @@
 # Install DDDart from Git
 
-Use the [quickstarts](QUICKSTARTS.md) for a new application. Their example
-pubspecs contain the SDK constraint, dependency sources, and any overrides
-needed by the sample.
-
-The shared pin includes repository write timestamps and the generated
-`persistedEntities` callback. You can [exercise both with JSON](quickstarts/json/README.md#give-custom-identities-a-codec).
-It predates the checkout’s private-field diagnostic and webhook log
-redaction. With this pin, keep private state behind an explicit storage
-mapping and avoid forwarding raw webhook log records. The package examples
-use the checkout’s own code.
+Keep your existing Dart or Flutter project and add just the DDDart packages
+it uses. For a new application, the [quickstarts](QUICKSTARTS.md) already
+include a complete `pubspec.yaml`.
 
 ## Add DDDart to an existing application
 
-Run `dart --version` and `git --version`. Check your SDK against the
-[standalone manifest](quickstarts/core/pubspec.yaml.txt) and confirm Pub
-can reach GitHub and the package registry.
+1. Run `dart --version` and `git --version`. Check the SDK range in the
+   [core manifest](quickstarts/core/pubspec.yaml.txt). Pub needs access to
+   GitHub and the package registry. For Flutter, check the Dart SDK bundled
+   with `flutter --version`.
+2. Start with `dddart` for the model. Check [platform support](CAPABILITIES.md)
+   before adding adapters. For example, Flutter web can use IndexedDB.
+   The SQLite adapter needs a native SQLite library. Keep database credentials
+   on a trusted server and use an HTTP client from the app.
+3. Use the [online package selector](https://continuousimagination.github.io/dddart/docs/reference/git_installation/)
+   or copy the `dependencies` section from the [core manifest](quickstarts/core/pubspec.yaml.txt).
+   Merge entries under the matching headings in your application's
+   `pubspec.yaml`. Keep your other dependencies and include each heading only
+   once. In a workspace, put overrides in the root manifest and declare direct
+   dependencies in the package that imports them.
+4. Run `dart pub get` or `flutter pub get` from your app directory.
+   Commit the application's `pubspec.lock` to record the resolved packages.
 
-Choose a full commit SHA. Use it for every DDDart Git dependency in your app.
-The [core example pubspec](quickstarts/core/pubspec.yaml.txt) shows a tested
-revision. For each DDDart package you import, add a direct Git dependency under
-`dependencies` in your application's `pubspec.yaml`:
+The [public API](PUBLIC_API.md) describes the intended 1.0 compatibility
+contract. Individual packages still have 0.x versions. Use the same tested
+Git revision for all DDDart packages, including overrides. The linked
+manifests pin a commit with the [private-field diagnostic](SERIALIZATION.md#rebuild-private-state)
+and [webhook log redaction](../packages/dddart_webhooks/README.md#errors-and-deployment).
+When upgrading, update the pins together and rerun your tests.
 
-```yaml
-dependencies:
-  dddart:
-    git:
-      url: https://github.com/continuousimagination/dddart.git
-      ref: <full-commit-sha>
-      path: packages/dddart
+## Check the import
+
+With `dddart` installed, create `bin/check_dddart.dart` in your project.
+This short program creates an ID and reconstructs it from its text.
+
+<!-- dddart-source: docs/quickstarts/core/bin/check_dddart.dart -->
+```dart
+import 'package:dddart/dddart.dart';
+
+void main() {
+  final id = UuidValue.generate();
+  final copy = UuidValue.fromString(id.uuid);
+  if (copy != id) throw StateError('The identity changed');
+  print('DDDart is ready');
+}
 ```
+<!-- /dddart-source -->
 
-Replace the placeholder with the chosen SHA. For another package, use its
-package name as the dependency key and its directory under `packages/` as the
-path. Use an adapter's example pubspec to see its complete dependency graph:
-for instance, [JSON](quickstarts/json/pubspec.yaml.txt) pulls in the serializer
-and generator, and [SQLite](quickstarts/sqlite/pubspec.yaml.txt) also shows the
-overrides needed for that adapter.
+Run the check from the app directory.
+
+<!-- dddart-source: docs/quickstarts/core/install_commands.sh -->
+```sh
+dart run bin/check_dddart.dart
+```
+<!-- /dddart-source -->
+
+Expect one line.
+
+<!-- dddart-source: docs/quickstarts/core/expected/check_dddart.txt -->
+```text
+DDDart is ready
+```
+<!-- /dddart-source -->
+
+The file is safe to remove after the check. To try a business rule next,
+use the [order example](quickstarts/core/README.md#model-and-publish-an-order).
 
 ## Resolve sibling dependencies
 
-Some packages already resolve their sibling packages from the Git checkout.
-Others still declare hosted DDDart dependencies. When Pub tries to resolve such
-a sibling from the hosted registry, add its Git entry under
-`dependency_overrides` in your application's root pubspec, with the same SHA.
-Keep direct dependencies for packages your code imports.
+Some packages refer to other DDDart packages through the hosted registry.
+The selector supplies Git entries for those siblings under
+`dependency_overrides`, including siblings you also import directly.
+Replace older DDDart entries and remove stale overrides when changing
+your selection. Add third-party libraries your own code imports separately.
 
-To generate both sections for any combination, use Bash and jq at the root
-of a DDDart checkout. List each DDDart package you import. For example, an
-app combining AppSync, DynamoDB history and Slack can run
+Packages that supply builders include the direct imports for generated JSON
+models and a `build_runner` entry under `dev_dependencies`. If you already
+use that tool, keep a compatible constraint. After adding an annotated model
+and its `part` directive, run `dart run build_runner build`.
+See [JSON generation](quickstarts/json/README.md) for a complete example.
+
+From a DDDart checkout, you can get the same dependency sections with Bash
+and jq. Run the following at the repository root for a model with SQLite
+storage.
 
 ```sh
-bash tool/documentation/dependencies.sh dddart_events_appsync dddart_events_dynamodb dddart_webhooks_slack
+bash tool/documentation/dependencies.sh dddart dddart_repository_sqlite
 ```
 
-[The script](../tool/documentation/dependencies.sh) reads the shared pin and
-[package graph](../tool/validation/inventory.json). It prints YAML without
-editing files. Merge the entries under the existing headings in your root
-pubspec, replacing any older DDDart entries. The override list includes the
-direct packages so every reference uses the same Git commit. Add third-party
-packages your app imports and any build tools separately. See the
-[JSON manifest](quickstarts/json/pubspec.yaml.txt) for a builder example.
-
-Run `dart pub get` (or `flutter pub get` in a Flutter project) and commit the
-application's `pubspec.lock` to record the resolved dependency graph.
+List any combination of DDDart packages your code imports. The
+[script](../tool/documentation/dependencies.sh) reads the [package graph](../tool/validation/inventory.json)
+and the quickstart manifests. It prints YAML without modifying your app.
 
 ## Core and IndexedDB
 
-To use native browser persistence, add `dddart` and
-`dddart_repository_indexeddb` from the same Git SHA. The adapter resolves core
-and serialization from that checkout, so this combination needs no overrides.
-If your code imports `dddart_serialization` or the native `idb_shim` factory,
-declare those dependencies directly as well. The
+For browser storage, choose `dddart` and `dddart_repository_indexeddb`.
+If you also import `dddart_serialization` or the native `idb_shim` factory,
+declare those dependencies directly. The
 [adapter pubspec](../packages/dddart_repository_indexeddb/pubspec.yaml)
-declares the adapter's dependency constraints.
+shows its dependency constraints.
 
 Follow the [IndexedDB guide](../packages/dddart_repository_indexeddb/README.md)
-to supply an identity codec where needed, an aggregate encoder/decoder, and the
-native browser factory.
+to supply the native browser factory, an aggregate encoder and decoder,
+and any custom identity codecs.

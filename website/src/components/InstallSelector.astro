@@ -1,0 +1,109 @@
+---
+import { execFileSync } from 'node:child_process';
+import { choices, installBlock, type InstallCatalog } from '../lib/install';
+import { repositoryRoot } from '../lib/repository';
+import { doc, repo } from '../lib/site';
+
+const catalog: InstallCatalog = JSON.parse(execFileSync('bash', ['tool/documentation/dependencies.sh', '--catalog'], {
+  cwd: repositoryRoot, encoding: 'utf8',
+}));
+const initial = installBlock(catalog, ['dddart']);
+const options = Object.entries(choices);
+---
+<section class="installer prose" id="install-selector" aria-label="DDDart package selector" data-catalog={JSON.stringify(catalog)}>
+  <p class="tested">Dart <code>{catalog.sdk}</code> · Tested with <a href={`${repo}/commit/${catalog.revision}`}>{catalog.revision.slice(0, 7)}</a></p>
+  <fieldset hidden>
+    <legend>Choose packages for your app</legend>
+    <p>Core is included. Select each package you import. Check <a href={doc('packages')}>platform support</a> first. <a href="#install-yaml">Jump to YAML</a>.</p>
+    <div class="options">
+      {options.slice(0, 4).map(([name, label]) => (
+        <label><input type="checkbox" value={name} checked={name === 'dddart'} disabled={name === 'dddart'} />
+          <span>{label}<small>{name}</small></span></label>
+      ))}
+    </div>
+    <details>
+      <summary>More packages for storage, APIs, events and settings</summary>
+      <div class="options">
+        {options.slice(4).map(([name, label]) => (
+          <label><input type="checkbox" value={name} /><span>{label}<small>{name}</small></span></label>
+        ))}
+      </div>
+    </details>
+    <div class="status">
+      <span role="status" aria-live="polite"></span>
+      <button type="button" disabled>Reset to core</button>
+    </div>
+  </fieldset>
+  <noscript>Core dependencies are ready below. To add other packages, see the command-line instructions.</noscript>
+  <p id="install-yaml">Merge these entries under the matching headings in <code>pubspec.yaml</code>. Keep your other dependencies.</p>
+  <pre aria-label="Generated pubspec.yaml entries"><code data-install-yaml>{initial.yaml}</code></pre>
+  <p>Run <code>dart pub get</code> or <code>flutter pub get</code>.{' '}
+    <span data-build hidden>After adding your annotated models, run <code>dart run build_runner build</code>.</span>{' '}
+    <a href="#check-the-import">Check the import</a>.</p>
+</section>
+
+<script>
+  import { installBlock, selectedPackages, type InstallCatalog } from '../lib/install';
+
+  const selector = document.querySelector<HTMLElement>('#install-selector')!;
+  const catalog: InstallCatalog = JSON.parse(selector.dataset.catalog!);
+  const controls = selector.querySelector('fieldset')!;
+  const packages = Array.from(controls.querySelectorAll('input'));
+  const reset = controls.querySelector('button')!;
+  const selected = selectedPackages(window.location.search);
+  const more = controls.querySelector('details')!;
+  more.open = packages.some(input => more.contains(input) && selected.has(input.value));
+
+  function update() {
+    const { yaml, dependencies, generate } = installBlock(catalog, [...selected]);
+    for (const input of packages) {
+      input.checked = dependencies.includes(input.value);
+      input.disabled = input.value === 'dddart' || [...selected].some(name =>
+        name !== input.value && catalog.packages[name].dependencies.includes(input.value));
+    }
+    reset.disabled = selected.size === 1;
+    controls.querySelector('[role=status]')!.textContent = dependencies.length === 1
+      ? 'Core only'
+      : `${dependencies.length} direct packages` + (generate ? ' including JSON support, plus build_runner.' : '.');
+    selector.querySelector('[data-install-yaml]')!.textContent = yaml;
+    selector.querySelector<HTMLElement>('[data-build]')!.hidden = !generate;
+    selector.querySelector('pre')!.scrollTop = 0;
+  }
+  controls.addEventListener('change', event => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    if (input.checked) selected.add(input.value);
+    else selected.delete(input.value);
+    update();
+  });
+  reset.addEventListener('click', () => {
+    selected.clear();
+    selected.add('dddart');
+    more.open = false;
+    update();
+    packages[1].focus();
+  });
+  update();
+  controls.hidden = false;
+</script>
+
+<style>
+  .installer { margin: 1.5rem 0 2rem; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .installer .tested { font-size: .9em; }
+  fieldset { border: 0; padding: 0; min-width: 0; margin: 0 0 1.25rem; }
+  legend { font-weight: 650; font-size: 1.25rem; padding: 0; line-height: 1.35; }
+  fieldset p { margin: .4rem 0 1rem; }
+  .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .5rem; }
+  label { display: flex; align-items: start; gap: .6rem; padding: .7rem; border-radius: 6px; border: 1px solid var(--line); line-height: 1.4; font-weight: 600; cursor: pointer; }
+  label:has(input:checked) { background: #e9eee2; border-color: var(--teal); }
+  label:has(input:disabled) { cursor: default; }
+  input { margin: .1rem 0 0; width: 1rem; height: 1rem; flex-shrink: 0; accent-color: var(--teal); }
+  small { display: block; color: var(--muted); font: 11px/1.5 var(--mono); overflow-wrap: anywhere; }
+  summary { color: var(--teal); cursor: pointer; padding: .75rem 0; font-weight: 600; }
+  details[open] { margin-bottom: 1rem; }
+  #install-yaml { scroll-margin-top: 6rem; }
+  .status { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; font-size: .9em; }
+  button { background: transparent; color: var(--teal); border: 1px solid var(--line); border-radius: 5px; padding: .5rem .75rem; font-weight: 600; }
+  button:disabled { color: var(--muted); cursor: default; }
+  pre { margin-top: .75rem; max-height: 23rem; }
+</style>

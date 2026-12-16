@@ -18,7 +18,7 @@
   margin: 0 0 28px;
 }
 .hero h1 span, .hero .text-link { color: var(--lime); }
-.hero-description { font-size: 22px; line-height: 1.4; max-width: 29ch; }
+.hero-description { font-size: 20px; line-height: 1.5; max-width: 44ch; }
 .hero-detail { line-height: 1.75; color: #bec9d1; max-width: 48ch; margin: 15px 0 28px; }
 .hero .button-row { flex-wrap: wrap; }
 .code-window {
@@ -40,14 +40,15 @@
   font-size: 13px;
 }
 .code-tabs button[aria-selected=true] { border-color: var(--lime); color: var(--lime); }
-.code-filename { margin: 14px 20px 0; color: #aec0c9; font: 12px var(--mono); }
+.code-filename a { color: var(--lime); text-decoration: underline; text-underline-offset: .25em; }
+.code-filename { display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin: 20px 20px 0; color: #aec0c9; font: 12px var(--mono); }
 .code-window pre {
-  height: 320px;
+  height: 232px;
   overflow: auto;
   background: transparent !important;
   padding: 16px 20px;
   margin: 0;
-  font: 12px/1.65 var(--mono);
+  font: 13px/1.7 var(--mono);
 }
 .code-caption { display: block; border-top: 1px solid #47545c; padding: 14px 20px; color: var(--lime); }
 .learning { padding-top: 55px; padding-bottom: 55px; }
@@ -63,5 +64,5 @@
   .hero h1 { font-size: clamp(36px, 12vw, 60px); }
   .hero-inner, .learning-grid { grid-template-columns: 1fr; }
   .hero .button-row { gap: 15px; }
-  .code-window pre { height: 250px; }
+  .code-window pre { height: 265px; font-size: 12px; }
 }

@@ -73,6 +73,15 @@ Document snapshotDocument(Document value) => Document(
       isPublic: value.isPublic,
     );
 
+// New documents receive server timestamps, even if the request supplies them.
+Document newDocument(Document proposal, Caller<UserClaims> caller) => Document(
+      id: proposal.id,
+      title: proposal.title,
+      content: proposal.content,
+      ownerId: proposal.ownerId,
+      isPublic: proposal.isPublic,
+    );
+
 // This example needs atomic revision checks for ownership-based writes.
 class DocumentRepository
     extends InMemoryConditionalRepository<Document, UuidValue> {
@@ -139,6 +148,9 @@ class DocumentAuthorizationHandler
         claims != null && context.proposed.ownerId == claims.userId,
       UpdateContext<Document, UuidValue, UserClaims>() =>
         owns(context.current) &&
+            context
+                .proposed.createdAt
+                .isAtSameMomentAs(context.current.createdAt) &&
             (claims!.isAdmin ||
                 context.proposed.ownerId == context.current.ownerId),
       DeleteContext<Document, UuidValue, UserClaims>() => owns(context.current),
@@ -171,18 +183,33 @@ Future<QueryResult<Document>> documentQuery(
   );
 }
 
-// Simple serializer for Document
+// A GET snapshot can be edited and sent back as a complete replacement.
+// The server chooses createdAt on creation and checks it on every update.
 class DocumentSerializer extends ExampleJsonSerializer<Document> {
   @override
   Document deserialize(String data, [SerializationConfig? config]) {
-    final json = jsonDecode(data) as Map<String, dynamic>;
-    return Document(
-      id: UuidValue.fromString(json['id'] as String),
-      title: json['title'] as String,
-      content: json['content'] as String,
-      ownerId: json['ownerId'] as String,
-      isPublic: json['isPublic'] as bool? ?? false,
-    );
+    try {
+      final json = jsonDecode(data) as Map<String, dynamic>;
+      return Document(
+        id: UuidValue.fromString(json['id'] as String),
+        title: json['title'] as String,
+        content: json['content'] as String,
+        ownerId: json['ownerId'] as String,
+        isPublic: json['isPublic'] as bool? ?? false,
+        createdAt: json['createdAt'] == null
+            ? null
+            : DateTime.parse(json['createdAt'] as String),
+        updatedAt: json['updatedAt'] == null
+            ? null
+            : DateTime.parse(json['updatedAt'] as String),
+      );
+    } on TypeError {
+      throw const FormatException('Expected document details.');
+    } on ArgumentError {
+      throw const FormatException('Invalid document ID.');
+    } on FormatException {
+      throw const FormatException('Invalid document or timestamp.');
+    }
   }
 
   @override
@@ -193,8 +220,8 @@ class DocumentSerializer extends ExampleJsonSerializer<Document> {
       'content': aggregate.content,
       'ownerId': aggregate.ownerId,
       'isPublic': aggregate.isPublic,
-      'createdAt': aggregate.createdAt.toIso8601String(),
-      'updatedAt': aggregate.updatedAt.toIso8601String(),
+      'createdAt': aggregate.createdAt.toUtc().toIso8601String(),
+      'updatedAt': aggregate.updatedAt.toUtc().toIso8601String(),
     });
   }
 }
@@ -281,6 +308,7 @@ Future<Handler> buildAuthorizationExample() async {
       path: '/documents',
       repository: documentRepo,
       serializer: DocumentSerializer(),
+      preCreate: newDocument,
       authorizationSnapshot: snapshotDocument,
       authenticationHandler: authHandler,
       defaultPolicy: AccessPolicy.custom(
@@ -334,14 +362,8 @@ Future<void> main() async {
   print(
       'curl -i $demoOrigin/documents/00000000-0000-0000-0000-000000000003 \\');
   print('  -H "Authorization: Bearer <alice_token>"');
-  print('\n# 4. Update Alice\'s document (should succeed)');
-  print('curl -i -X PUT $demoOrigin/documents/'
-      '00000000-0000-0000-0000-000000000001 \\');
-  print('  -H "Authorization: Bearer <alice_token>" \\');
-  print('  -H "Content-Type: application/json" \\');
-  print('  -d \'{"id":"00000000-0000-0000-0000-000000000001",'
-      '"title":"Updated","content":"New content",'
-      '"ownerId":"user-alice-id"}\'');
+  print('\n# 4. Edit a complete snapshot of Alice\'s document. Expect 200.');
+  printEdit('00000000-0000-0000-0000-000000000001', 'alice');
   print('\n# 5. Try to update Bob\'s document as Alice (should fail with 403)');
   print('curl -i -X PUT $demoOrigin/documents/'
       '00000000-0000-0000-0000-000000000003 \\');
@@ -354,14 +376,17 @@ Future<void> main() async {
   print('curl -X POST $demoOrigin/auth/login \\');
   print('  -H "Content-Type: application/json" \\');
   print('  -d \'{"username":"admin","password":"admin123"}\'');
-  print('\ncurl -i -X PUT $demoOrigin/documents/'
-      '00000000-0000-0000-0000-000000000003 \\');
-  print('  -H "Authorization: Bearer <admin_token>" \\');
-  print('  -H "Content-Type: application/json" \\');
-  print('  -d \'{"id":"00000000-0000-0000-0000-000000000003",'
-      '"title":"Admin Update","content":"Fixed",'
-      '"ownerId":"user-bob-id"}\'');
+  printEdit('00000000-0000-0000-0000-000000000003', 'admin');
   print('\nPress Ctrl+C to stop the server');
+}
+
+// jq changes only editable fields. Keep the ID, owner, visibility and timestamps.
+void printEdit(String id, String caller) {
+  print('url="$demoOrigin/documents/$id"');
+  print('auth="Authorization: Bearer <${caller}_token>"');
+  print(r'''curl -fsS "$url" -H "$auth" | \
+  jq '.title = "Updated" | .content = "New content"' | \
+  curl -i -X PUT "$url" -H "$auth" -H "Content-Type: application/json" --data-binary @-''');
 }
 
 Future<void> _seedDocuments(Repository<Document, UuidValue> repo) async {

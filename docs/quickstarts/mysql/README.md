@@ -8,13 +8,23 @@ fetch the pinned Git sources and hosted dependencies.
 
 ## Start MySQL
 
-Start Docker and run the commands below. They create a disposable database on
-localhost:3307. Wait for the readiness command to succeed before running Dart.
+Start Docker and create a disposable database on `127.0.0.1:3307`. The app
+writes and deletes a note in `test_db`. Use the demo password only here.
 
 ```sh
 docker run --rm -d --name dddart-quickstart-mysql -p 127.0.0.1:3307:3306 -e MYSQL_ROOT_PASSWORD=test_password -e MYSQL_DATABASE=test_db mysql:8.0
-docker exec dddart-quickstart-mysql mysqladmin ping -h 127.0.0.1 -ptest_password
 ```
+
+**Stop if startup fails**, including a container name or port conflict.
+Leave any existing service alone. After a successful start, run this read-only
+query inside the new container. Repeat it while MySQL is initializing.
+
+```sh
+docker exec dddart-quickstart-mysql mysql -h 127.0.0.1 -u root -ptest_password -D test_db -N -e 'SELECT 1'
+```
+
+Continue when you see `1`. The client may also warn about the disposable
+password on the command line.
 
 ## Set up the application
 
@@ -89,6 +99,10 @@ Future<void> main() async {
 
 ## Run the example
 
+Run only against the [new MySQL container](#start-mysql) after the
+query returns `1`. Stop that container when you finish, even if a command
+fails, with `docker stop dddart-quickstart-mysql`.
+
 <!-- dddart-source: docs/quickstarts/mysql/commands.sh -->
 ```sh
 dart pub get
@@ -106,5 +120,5 @@ hello: persisted
 <!-- /dddart-source -->
 
 The generated repository writes the note to `quickstart_notes`, reads it by ID,
-and deletes it. Stop the disposable database with `docker stop dddart-quickstart-mysql`.
+and deletes it.
 To query by a domain field, see the [custom MySQL example](../../../packages/dddart_repository_mysql/example/custom_repository_example.dart).

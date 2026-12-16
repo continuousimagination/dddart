@@ -8,14 +8,25 @@ fetch the pinned Git sources and hosted dependencies.
 
 ## Start DynamoDB Local
 
-Start Docker and run the commands below. The demo creates and deletes a
-`quickstart_notes` table on localhost:8000. Wait for DynamoDB Local to start
-before running Dart. You do not need an AWS account.
+Start Docker and create a disposable DynamoDB Local instance. The demo
+creates and deletes a `quickstart_notes` table on `127.0.0.1:8000`. It
+uses local credentials and requires no AWS account.
 
 ```sh
 docker run --rm -d --name dddart-quickstart-dynamo -p 127.0.0.1:8000:8000 amazon/dynamodb-local:latest -jar DynamoDBLocal.jar -inMemory -sharedDb
-docker logs dddart-quickstart-dynamo
 ```
+
+**Stop if startup fails**, including a container name or port conflict.
+Leave any existing service alone. After a successful start, confirm the
+new container is running.
+
+```sh
+docker inspect --format '{{.State.Running}}' dddart-quickstart-dynamo
+```
+
+Expect `true`. The program below verifies the service itself by requesting
+a table list before creating any table. If the check fails, inspect
+`docker logs dddart-quickstart-dynamo` and retry once the service is ready.
 
 ## Set up the application
 
@@ -66,6 +77,10 @@ Future<void> main() async {
   final connection = DynamoConnection.local();
   final repository = NoteDynamoRepository(connection);
   try {
+    // A successful ListTables response confirms the local API is ready.
+    await connection.client.listTables(limit: 1);
+    print('DynamoDB Local is ready');
+
     // This demo owns its table in a fresh, disposable DynamoDB Local instance.
     await repository.createTable();
     try {
@@ -88,6 +103,11 @@ Future<void> main() async {
 
 ## Run the example
 
+Run only against the [new DynamoDB Local container](#start-dynamodb-local).
+If you see a connection error before the readiness message, check startup
+and retry `dart run bin/main.dart`. Stop your container when finished, even
+if a command fails, with `docker stop dddart-quickstart-dynamo`.
+
 <!-- dddart-source: docs/quickstarts/dynamodb/commands.sh -->
 ```sh
 dart pub get
@@ -100,10 +120,11 @@ Expected output:
 
 <!-- dddart-source: docs/quickstarts/dynamodb/expected/main.txt -->
 ```text
+DynamoDB Local is ready
 hello: persisted
 ```
 <!-- /dddart-source -->
 
 The generated repository loads the note by its partition key. The program deletes
-its temporary table when finished. Stop the service with `docker stop dddart-quickstart-dynamo`.
+its temporary table when finished.
 For a read that needs a secondary index, see the [custom query example](../../../packages/dddart_repository_dynamodb/example/custom_interface_example.dart).

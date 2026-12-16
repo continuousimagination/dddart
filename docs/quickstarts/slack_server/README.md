@@ -75,8 +75,9 @@ dart compile kernel bin/main.dart -o build/server.dill
 Set `SLACK_SIGNING_SECRET` in the server environment and run `dart run bin/main.dart`.
 The server listens on `127.0.0.1:8080`. Use an HTTPS proxy on the same host
 to forward only the webhook path. Preserve the body and signature headers.
-Disable logging of raw payloads and exceptions, including in the proxy.
-The [pinned packages](../../GIT_INSTALLATION.md) predate log redaction. In your Slack app,
+The [webhook logger](../../../packages/dddart_webhooks/README.md#errors-and-deployment)
+records a request number and processing step. Keep raw payloads, signatures
+and exceptions out of your application and proxy logs too. In your Slack app,
 set the slash command’s Request URL to that address with the path
 `/webhooks/slack`. Invoke the command in a workspace where the app is
 installed. Expect the reply `Command received`.

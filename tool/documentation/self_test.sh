@@ -176,6 +176,9 @@ check_failure 'pubspec must declare build_runner' 'missing builder fails before 
 fresh
 replace docs/quickstarts/slack_server/README.md $'dart compile kernel bin/main.dart -o build/server.dill\n' ''
 check_failure 'slack_server: compile commands' 'compile-only examples cannot lose compilation'
+fresh
+replace docs/quickstarts/indexeddb/README.md 'src="main.dart.js"' 'src="missing.js"'
+check_failure 'web/index.html must load the compiled script' 'browser app loads the file produced by dart compile js'
 
 if [[ "$MODE" != --static ]]; then
   need dart
