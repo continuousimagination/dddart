@@ -50,10 +50,11 @@ while IFS= read -r path; do
 done < "$WORK/pages.txt" | jq -s '.' > "$WORK/pages.json"
 
 jq -e --arg origin "$ORIGIN" "$DOC_JQ "'
+  require((map(.title) | length) == (map(.title) | unique | length); "Duplicate page titles") |
   reduce .[] as $page (true;
     require($page.h1 == 1; $page.path+": expected one h1") |
     require(($page.title|length)>0 and ($page.description|length)>0; $page.path+": missing title/description") |
-    require($page.canonical == ($origin+$page.public); $page.path+": incorrect canonical URL") |
+    require($page.canonical == ($origin+(if $page.public == "/dddart/docs/" then "/dddart/docs/overview/" elif $page.public == "/dddart/examples/" then "/dddart/docs/examples/" else $page.public end)); $page.path+": incorrect canonical URL") |
     require(($page.ids|length) == ($page.ids|unique|length); $page.path+": duplicate id"))' "$WORK/pages.json" >/dev/null
 
 # A site-absolute link has the same destination from every page.
@@ -103,7 +104,7 @@ doc_count=$(jq length "$WORK/published.json")
 example_count=$(jq length "$WORK/example-files.json")
 jq -e --arg base "$BASE" --arg prefix "$SOURCE_PREFIX" --slurpfile published "$WORK/published.json" \
   --slurpfile examples "$WORK/example-files.json" --slurpfile snippets "$WORK/snippets.json" --slurpfile overrides "$REPO/website/src/lib/route-overrides.json" "$DOC_JQ "'
-  def sources($group): [ .[] | select(.public|startswith($base + $group + "/")) | .source ] | sort;
+  def sources($group): [ .[] | select(.public != ($base + $group + "/") and (.public|startswith($base + $group + "/"))) | .source ] | sort;
   require(sources("docs") == ($published[0]|map($prefix + .)); "Published guides must link to their source revision") |
   require(sources("examples") == ($examples[0]|map(. as $path | $snippets[0][$path] |
     $prefix + (if . then .document + "?plain=1#L" + (.line|tostring) else $path end))|sort); "Example pages must link to their source revision") |

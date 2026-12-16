@@ -1,13 +1,13 @@
 # dddart_repository_sql
 
-[Supported platforms and capability boundaries](../../docs/CAPABILITIES.md) ·
-[Supported imports and extension APIs](../../docs/PUBLIC_API.md)
-
 This package provides SQL runtime contracts and build-time helpers for adapter
 authors. To store an aggregate, start with the complete
 [SQLite workflow](../../docs/quickstarts/sqlite/README.md) or
 [MySQL workflow](../../docs/quickstarts/mysql/README.md), including their Git-only
 setup, generation, expected output and cleanup.
+
+[Supported platforms and capability boundaries](../../docs/CAPABILITIES.md) ·
+[Supported imports and extension APIs](../../docs/PUBLIC_API.md)
 
 Use the corresponding adapter's `@GenerateSqliteRepository()` or
 `@GenerateMysqlRepository()` annotation on your aggregate. The shared

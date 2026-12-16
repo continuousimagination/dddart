@@ -1,6 +1,10 @@
 {
   "Start here": [
     {
+      "slug": "overview",
+      "label": "Documentation overview"
+    },
+    {
       "slug": "philosophy",
       "label": "Why DDDart"
     },
@@ -47,6 +51,18 @@
     {
       "slug": "http",
       "label": "Expose an HTTP API"
+    },
+    {
+      "slug": "configuration",
+      "label": "Configure an application"
+    },
+    {
+      "slug": "events",
+      "label": "Publish and watch remote events"
+    },
+    {
+      "slug": "integrations",
+      "label": "Receive webhooks"
     }
   ],
   "Examples and reference": [

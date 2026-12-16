@@ -1,0 +1,91 @@
+---
+import { apps } from '../lib/quickstarts';
+import { packageExamples } from '../lib/example-files';
+import { publishedRoutes } from '../lib/repository-docs';
+import { base, doc } from '../lib/site';
+
+const entries = [
+  ...apps.map(app => ({ url: doc(app.guide), packages: app.packages, zip: app.name })),
+  ...packageExamples.map(item => ({ url: doc(publishedRoutes.get(item.path+'/README.md')!), packages: item.owners })),
+];
+---
+<form hidden id="catalog" data-entries={JSON.stringify(entries)} role="search" aria-label="Filter examples">
+  <label>Task or package<input type="search" placeholder="Try SQLite or events" /></label>
+  <label>Project<select name="mode">
+    <option value="">All projects</option>
+    <option value="zip">Standalone ZIP</option>
+    <option value="checkout">Checkout</option>
+  </select></label>
+  <label>Requirements<select name="needs">
+    <option value="">Any setup</option>
+    <option value="browser">Browser</option>
+    <option value="database">Database service</option>
+    <option value="account">External account</option>
+    <option value="local">Local only</option>
+  </select></label>
+  <div><span role="status"></span><button type="reset">Clear filters</button></div>
+</form>
+<script define:vars={{base}}>
+  // Use the canonical Markdown rows. The filtering controls stay hidden without JS.
+  document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('catalog');
+    const entries = new Map(JSON.parse(form.dataset.entries).map(item => [item.url, item]));
+    const groups = ['start-with-a-complete-application', 'explore-a-specific-integration'].map((id, i) => {
+      const heading = document.getElementById(id);
+      const table = [...form.closest('article').querySelectorAll('table')][i];
+      const rows = [...table.tBodies[0].rows].map(row => {
+        const cell = row.cells[1];
+        const link = cell.querySelector('a');
+        const info = entries.get(link.pathname);
+        const needs = row.cells[2].textContent.toLowerCase();
+        if (info?.zip) {
+          const download = document.createElement('a');
+          download.href = base+'downloads/'+info.zip+'.zip';
+          download.download = '';
+          download.textContent = 'ZIP ↓';
+          download.setAttribute('aria-label', 'ZIP download for '+link.textContent);
+          cell.append(' · ', download);
+        }
+        const text = ([...row.cells].map(cell => cell.textContent).join(' ') + ' ' + (info?.packages ?? []).join(' ')).toLowerCase();
+        return { row, text, needs };
+      });
+      return { heading, table, rows };
+    });
+    function update() {
+      const words = form.querySelector('input').value.toLowerCase().trim().split(/\s+/);
+      const mode = form.elements.mode.value;
+      const needs = form.elements.needs.value;
+      let count = 0;
+      groups.forEach(({heading, table, rows}, i) => {
+        const before = count;
+        for (const item of rows) {
+          const match = (!mode || mode === (i === 0 ? 'zip' : 'checkout')) &&
+            words.every(word => item.text.includes(word)) &&
+            (!needs || (needs === 'local' ? !/disposable|dynamodb local|account|signing secret/.test(item.needs)
+              : needs === 'database' ? /disposable|dynamodb local/.test(item.needs)
+              : needs === 'browser' ? item.needs.includes('browser')
+              : /live traffic|signing secret/.test(item.needs)));
+          item.row.hidden = !match;
+          if (match) count++;
+        }
+        table.hidden = heading.hidden = before === count;
+        if (i === 1 && heading.nextElementSibling?.tagName === 'P') heading.nextElementSibling.hidden = heading.hidden;
+      });
+      form.querySelector('[role=status]').textContent = count ? count+' matching projects' : 'No matches. Try clearing filters.';
+    }
+    form.hidden = false;
+    form.addEventListener('input', update);
+    form.addEventListener('submit', event => event.preventDefault());
+    form.addEventListener('reset', () => queueMicrotask(update));
+    update();
+  });
+</script>
+<style>
+  form:not([hidden]) { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:.65rem; }
+  form { background:white; padding:1rem; border:1px solid var(--line); border-radius:8px; margin:1.25rem 0; font-size:.9rem; }
+  label { min-width:0; font-weight:600; }
+  input,select { width:100%; display:block; font:inherit; font-weight:400; color:inherit; background:white; border:1px solid #71807a; border-radius:5px; padding:.45rem; height:42px; }
+  div { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; grid-column:1/-1; }
+  button { border:none; color:var(--teal); background:none; text-decoration:underline; padding:.4rem 0; }
+  @media(max-width:950px){ form:not([hidden]) { grid-template-columns:1fr; } }
+</style>

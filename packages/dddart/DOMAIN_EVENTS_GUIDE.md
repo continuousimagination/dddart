@@ -10,22 +10,6 @@ Keep event fields and context values immutable and avoid secrets in event payloa
 An aggregate raises events during business operations; raising does not persist or
 publish them.
 
-## Migrating event identities
-
-Replace `DomainEvent<I>` with `DomainEvent<I, UuidValue>` for existing UUID events.
-A constructor that previously forwarded optional `super.eventId` can instead take
-`UuidValue? eventId` and pass `eventId: eventId ?? UuidValue.generate()` to `super`.
-Alternatively, require `super.eventId` and let callers supply it. There is no UUID
-convenience base class. The [reservation example](../../docs/guides/modeling.md#confirm-a-reservation)
-shows generation in a concrete constructor; the [typed identity example](IDENTITY_GUIDE.md#use-a-scoped-identity)
-shows an imported occurrence with a required source-scoped ID.
-
-`AggregateRoot<A>` retains one type parameter and collects
-`DomainEvent<A, Identity>`. Event buses and publishers accept
-`DomainEvent<Identity, Identity>`; concrete event listeners retain both types.
-An event's equality uses its occurrence identity, including the identity kind and
-scope. A storage adapter may keep a separate physical row key.
-
 ## Run a complete example
 
 The [core quickstart](../../docs/quickstarts/core/README.md) includes the model,
@@ -40,6 +24,17 @@ publish only that captured batch. Acknowledge an occurrence only after the
 publisher accepts it. Events raised while persistence or publication is in flight
 must remain pending for a later operation. A failed save must publish nothing;
 a failed publication must retain its pending occurrence for retry.
+
+**Which object raised the event?** In the [reservation service](../../docs/quickstarts/reservation/README.md#4-save-before-publishing),
+`Reservation.confirm()` records a pending event on the reservation. Its
+repository saves a separate `ReservationRecord` containing the booking
+state. Only the reservation can supply the pending batch. The service
+captures that batch, commits the record, then publishes and acknowledges
+the event. Reloading the record cannot recover an unpublished event.
+
+[Run the retry variation](../../docs/quickstarts/reservation/README.md#6-retry-a-remote-publication)
+to see the original event ID reused after a lost reply. It also checks
+that a stale save never reaches the publisher.
 
 Generated repositories and the in-memory repository accept an optional
 `eventPublisher`. A custom basic repository can be wrapped in
@@ -95,3 +90,19 @@ kind and scope; do not replace a typed ID with `toString()` at a storage boundar
 checkpoint catch-up, retention, authorization and bounded retries. Polling and
 AppSync implement the shared transport interfaces. Persistence, event acceptance,
 and durable consumer processing are separate steps.
+
+## Migrating event identities
+
+Replace `DomainEvent<I>` with `DomainEvent<I, UuidValue>` for existing UUID events.
+A constructor that previously forwarded optional `super.eventId` can instead take
+`UuidValue? eventId` and pass `eventId: eventId ?? UuidValue.generate()` to `super`.
+Alternatively, require `super.eventId` and let callers supply it. There is no UUID
+convenience base class. The [reservation example](../../docs/guides/modeling.md#confirm-a-reservation)
+shows generation in a concrete constructor; the [typed identity example](IDENTITY_GUIDE.md#use-a-scoped-identity)
+shows an imported occurrence with a required source-scoped ID.
+
+`AggregateRoot<A>` retains one type parameter and collects
+`DomainEvent<A, Identity>`. Event buses and publishers accept
+`DomainEvent<Identity, Identity>`; concrete event listeners retain both types.
+An event's equality uses its occurrence identity, including the identity kind and
+scope. A storage adapter may keep a separate physical row key.

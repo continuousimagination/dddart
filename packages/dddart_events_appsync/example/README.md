@@ -1,6 +1,6 @@
 # dddart_events_appsync examples
 
-Use native Dart in a [DDDart checkout](../../../scripts/README.md). Try the
+Use native Dart in a [DDDart checkout](../../../docs/QUICKSTARTS.md#get-the-checkout). Try the
 authorizer and subscription handler locally with a test identity. No credentials,
 network service or cloud account are needed after dependency resolution.
 

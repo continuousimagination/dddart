@@ -25,9 +25,19 @@ const repositoryMarkdown = {
     filter: ['a', 'p', 'tr'],
     visit(node, ctx) {
       if (node.tagName === 'a' && typeof node.properties.href === 'string') {
-        ctx.setProperty(node, 'href', repositoryLink(node.properties.href, ctx.fileURL));
+        const url = repositoryLink(node.properties.href, ctx.fileURL);
+        ctx.setProperty(node, 'href', url);
+        if (url.startsWith(base + 'docs/')) {
+          (ctx.data.astro.frontmatter.guideLinks ??= []).push([url.split('#')[0], ctx.textContent(node)]);
+        }
       } else if (node.tagName === 'p') {
         ctx.data.astro.frontmatter.description ??= ctx.textContent(node).replace(/\s+/g, ' ').trim();
+      } else if (node.tagName === 'tr' && ctx.fileURL.pathname.endsWith('/docs/QUICKSTARTS.md')) {
+        const cells = node.children.filter(child => child.tagName === 'td');
+        const link = cells[1]?.children.find(child => child.tagName === 'a');
+        if (cells.length !== 3 || !link) return;
+        const url = repositoryLink(link.properties.href, ctx.fileURL);
+        (ctx.data.astro.frontmatter.prerequisites ??= {})[url] = ctx.textContent(cells[2]).trim();
       } else if (node.tagName === 'tr' && /\/packages\/[^/]+\/example\/README\.md$/.test(ctx.fileURL.pathname)) {
         const cells = node.children.filter(child => child.tagName === 'td');
         const link = cells[0]?.children.find(child => child.tagName === 'a');

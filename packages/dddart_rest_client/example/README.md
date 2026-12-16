@@ -1,6 +1,6 @@
 # dddart_rest_client examples
 
-From the root of a DDDart checkout, start with the local examples using the
+From the [checkout root](../../../docs/QUICKSTARTS.md#get-the-checkout), start with the local examples using the
 [example pubspec](pubspec.yaml).
 
 ```sh
@@ -17,7 +17,12 @@ dart run credential_store_example.dart
 
 ## Try a complete device login
 
-Open a second terminal at the checkout root and start the
+[Get the checkout](../../../docs/QUICKSTARTS.md#get-the-checkout) and open
+two terminals at its root. Keep port 8080 free. Use only the synthetic
+accounts below. The CLI writes plain JSON to
+`.dddart-example/credentials.json` under `HOME` or `USERPROFILE`.
+
+**Terminal 1** starts the
 [self-hosted server](../../dddart_rest/example/self_hosted_auth_example.dart).
 It listens on `127.0.0.1:8080` and holds accounts and tokens in memory.
 
@@ -27,15 +32,17 @@ dart pub get
 dart run self_hosted_auth_example.dart
 ```
 
-In the first terminal, run the following command.
+**Terminal 2** starts the client from the same checkout root.
 
 ```sh
+cd packages/dddart_rest_client/example
+dart pub get
 dart run cli_tool_example.dart login
 ```
 
 Open the printed verification URL on this computer. Enter the displayed code,
 username `alice` and sample password `password123`. Wait for the CLI to confirm
-authentication, then run both commands.
+authentication, then run both commands in terminal 2.
 
 ```sh
 dart run cli_tool_example.dart me
@@ -43,11 +50,8 @@ dart run cli_tool_example.dart logout
 ```
 
 Expect `Signed in as alice (alice@example.com).` and `Local credentials cleared.`
-Run `me` again to see the sign-in prompt and a nonzero exit. Stop the server
-with Ctrl+C. Restarting it creates a fresh signing key, so sign in again
-before reusing the CLI.
-
-Only use the synthetic accounts for this exercise. Login writes plain JSON
-to `.dddart-example/credentials.json` under `HOME` or `USERPROFILE`. Logout
-requests revocation of the refresh token and removes that file. A previously
-issued access token may remain valid until it expires.
+Logout requests revocation of the refresh token and removes the credential
+file. A previously issued access token may remain valid until it expires.
+Run `dart run cli_tool_example.dart me` again to see the sign-in prompt and
+a nonzero exit. Stop the server with Ctrl+C in terminal 1. Restarting it
+creates a fresh signing key, so sign in again before reusing the CLI.

@@ -8,14 +8,22 @@ fetch the pinned Git sources and hosted dependencies.
 
 ## Start MongoDB
 
-Start Docker and run the commands below. The demo uses the
-`dddart_quickstart` database on localhost:27017. Wait for the readiness
-command to succeed before running Dart.
+Start Docker and create a disposable database on `127.0.0.1:27017`. The
+app writes and deletes a note in the `dddart_quickstart` database.
 
 ```sh
 docker run --rm -d --name dddart-quickstart-mongo -p 127.0.0.1:27017:27017 mongo:latest
+```
+
+**Stop if startup fails**, including a container name or port conflict.
+Leave any existing service alone. After a successful start, run this check
+inside the new container. Repeat it while MongoDB is initializing.
+
+```sh
 docker exec dddart-quickstart-mongo mongosh --quiet --eval 'db.runCommand({ping: 1})'
 ```
+
+Continue when you see `ok: 1`.
 
 ## Set up the application
 
@@ -86,6 +94,10 @@ Future<void> main() async {
 
 ## Run the example
 
+Run only against the [new MongoDB container](#start-mongodb) after the
+ping returns `ok: 1`. Stop that container when you finish, even if a command
+fails, with `docker stop dddart-quickstart-mongo`.
+
 <!-- dddart-source: docs/quickstarts/mongodb/commands.sh -->
 ```sh
 dart pub get
@@ -103,5 +115,5 @@ hello: persisted
 <!-- /dddart-source -->
 
 The generated repository reads the note back from MongoDB by ID and then
-deletes the demo document. Stop the database with `docker stop dddart-quickstart-mongo`.
+deletes the demo document.
 For queries by fields other than ID, see the [custom MongoDB example](../../../packages/dddart_repository_mongodb/example/custom_interface_example.dart).

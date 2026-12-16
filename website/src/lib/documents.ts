@@ -8,13 +8,13 @@ export async function readDocument(entry: CollectionEntry<'docs'>) {
   const description = remarkPluginFrontmatter.description;
   if (!title || !description) throw new Error(`Expected a title and introduction in ${entry.id}`);
   return {
-    Content, headings, title, description: String(description),
+    Content, headings, title, links: remarkPluginFrontmatter.guideLinks ?? [], description: String(description),
     slug: publishedRoutes.get(entry.id)!, section: sectionFor(entry.id),
   };
 }
 
 export async function readExampleListings() {
-  const descriptions = new Map<string, string>();
+  const listings = new Map<string, { description: string; requirements: string }>();
   for (const project of packageExamples) {
     const source = project.path + '/README.md';
     const guide = await getEntry('docs', source);
@@ -27,8 +27,8 @@ export async function readExampleListings() {
       if (!row?.description || !row.requirements) {
         throw new Error(`${source}: expected prerequisites and an outcome for ${entry.path}`);
       }
-      descriptions.set(url, row.description);
+      listings.set(url, row);
     }
   }
-  return exampleFiles.map(file => ({ ...file, description: descriptions.get(file.url) ?? file.description }));
+  return exampleFiles.map(file => ({ ...file, ...listings.get(file.url) }));
 }

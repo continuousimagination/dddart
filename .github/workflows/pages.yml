@@ -8,6 +8,9 @@ on:
       - '**/*.md'
       - 'docs/quickstarts/**'
       - 'packages/*/example/**/*.dart'
+      - 'packages/*/build.yaml'
+      - 'packages/*/lib/**/*.dart'
+      - 'tool/documentation/dependencies.sh'
       - 'packages/*/example/pubspec.yaml'
       - 'tool/validation/inventory.json'
       - 'tool/documentation/surfaces.json'
@@ -20,6 +23,9 @@ on:
       - '**/*.md'
       - 'docs/quickstarts/**'
       - 'packages/*/example/**/*.dart'
+      - 'packages/*/build.yaml'
+      - 'packages/*/lib/**/*.dart'
+      - 'tool/documentation/dependencies.sh'
       - 'packages/*/example/pubspec.yaml'
       - 'tool/validation/inventory.json'
       - 'tool/documentation/surfaces.json'
@@ -60,6 +66,13 @@ jobs:
         run: npm ci --no-fund --no-audit
       - name: Build and check website
         run: npm run check
+      - name: Check reader journeys in Chrome
+        run: npm run check:browser
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.13.7
+      - name: Run the downloaded core and IndexedDB apps
+        run: npm run check:apps
       - name: Configure GitHub Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/configure-pages@v5

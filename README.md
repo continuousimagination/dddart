@@ -1,9 +1,7 @@
 # DDDart
 
-DDDart is a toolkit for building Dart applications around domain models. Keep
-business rules in entities and value objects, then connect them to persistence,
-HTTP, or events through typed contracts. Add the packages and adapters your
-application needs.
+DDDart is a set of Dart packages for keeping business rules in your model.
+Start in memory, then add JSON, storage, HTTP or events as you need them.
 
 - [Build your first model](docs/quickstarts/core/README.md): run an order example
   that saves an aggregate and reacts to a domain event.

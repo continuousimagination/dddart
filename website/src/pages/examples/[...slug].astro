@@ -6,6 +6,8 @@ import { readExampleListings } from '../../lib/documents';
 import { exampleFiles, importedExample, readExample, sourceLink } from '../../lib/example-files';
 import { publishedRoutes } from '../../lib/repository-docs';
 import { base, doc } from '../../lib/site';
+import { apps } from '../../lib/quickstarts';
+import { revision } from '../../lib/repository';
 
 export async function getStaticPaths() {
   return (await readExampleListings()).map(file => ({ params: { slug: file.slug }, props: { file } }));
@@ -14,6 +16,11 @@ export async function getStaticPaths() {
 const { file } = Astro.props;
 const guide = publishedRoutes.get(file.projectPath + '/README.md')!;
 const quickstart = file.projectPath.startsWith('docs/quickstarts/') && file.projectPath.split('/')[2];
+const app = apps.find(item => item.name === quickstart);
+const manifest = file.name === 'pubspec.yaml';
+const test = file.name.startsWith('test/');
+const runnable = file.requirements || app?.runs.some(run => run.path === file.name) || app?.compile?.includes(file.name);
+const kind = manifest ? 'Manifest' : test ? 'Test' : runnable ? 'Program' : 'Supporting file';
 const siblings = exampleFiles.filter(sibling => sibling.projectPath === file.projectPath);
 const transformers: ComponentProps<typeof Code>['transformers'] = [{
   preprocess(code) {
@@ -40,6 +47,18 @@ const transformers: ComponentProps<typeof Code>['transformers'] = [{
     <a href={doc(guide)}>← {file.projectLabel}</a>
     <h1>{file.name}</h1>
     <p>{file.description}</p>
+    <div class="source-context">
+      <strong>{kind} · {app ? 'Standalone ZIP' : 'Repository checkout'}</strong>
+      {app ? <div>
+        Dart {app.sdk} · Git revision {app.pin.slice(0,7)} · <a href={doc(guide)}>Setup and commands</a>
+      </div> : <div>
+        <a href={doc('examples') + '#get-the-checkout'}>Get the checkout</a> at {revision.slice(0,7)}.
+        Open <code>{file.projectPath}/</code> and follow the <a href={doc(guide)}>package setup and run instructions</a>.
+        {manifest && ' This example belongs in the checkout. Use the install guide for your own app.'}
+        {file.requirements && <div>{file.requirements}</div>}
+        {manifest && <a href={doc('reference/git_installation')+'?package='+file.projectPath.split('/')[1]}> Create app dependencies →</a>}
+      </div>}
+    </div>
     <details>
       <summary>Browse project files ({siblings.length})</summary>
       <ul>{siblings.map(item => <li><a href={item.url} aria-current={item.source === file.source ? 'page' : undefined}>{item.name}</a></li>)}</ul>
@@ -52,6 +71,7 @@ const transformers: ComponentProps<typeof Code>['transformers'] = [{
 <style>
   .example-source { max-width: 68rem; margin: auto; padding: 3rem clamp(1.25rem, 5vw, 4rem); }
   .example-source h1 { margin-top: 1rem; }
+  .source-context { margin:1.5rem 0; padding:1rem 1.2rem; background:#edf0e6; border-radius:8px; font-size:.9rem; }
   .example-source summary { cursor: pointer; }
   .app-link { display: inline-block; margin-top: .75rem; font-size: .9rem; }
   .example-source :global(pre a) { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

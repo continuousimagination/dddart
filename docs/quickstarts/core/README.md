@@ -110,6 +110,9 @@ Remove the extra call to restore the successful run.
   [Model a domain](../../guides/modeling.md) using this same application.
 - To send the model across a boundary, follow the [JSON quickstart](../json/README.md).
 - To choose storage for your runtime, read the [repository guide](../../guides/repositories.md).
-- To keep data after the program exits, try the [SQLite quickstart](../sqlite/README.md).
+- To read the same note after closing and reopening a database, try the
+  [SQLite quickstart](../sqlite/README.md).
+- To keep a note across a page refresh, try the
+  [IndexedDB browser app](../indexeddb/README.md).
 - For the reasoning behind capture, save, publish, and acknowledge, read the
   [domain event guide](../../../packages/dddart/DOMAIN_EVENTS_GUIDE.md).

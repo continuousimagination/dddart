@@ -145,16 +145,61 @@ void main() {
       Uri.parse('$_origin/auth/login'),
       body: jsonEncode({'username': 'admin', 'password': 'admin123'}),
     );
-    final authorized = await client.put(
-      private,
-      headers: {
-        'Authorization': "Bearer ${jsonDecode(admin.body)['access_token']}",
-        'Content-Type': 'application/json',
-      },
-      body: update,
-    );
+    final adminHeaders = {
+      'Authorization': "Bearer ${jsonDecode(admin.body)['access_token']}",
+      'Content-Type': 'application/json',
+    };
+    final current = await client.get(private, headers: adminHeaders);
+    final snapshot = jsonDecode(current.body) as Map<String, dynamic>;
+    final codec = DocumentSerializer();
+    expect(codec.toJson(codec.fromJson(snapshot)), snapshot);
+    final authorized = await client.put(private,
+        headers: adminHeaders,
+        body: jsonEncode({...snapshot, 'title': 'Updated'}));
     expect(authorized.statusCode, 200);
     expect(jsonDecode(authorized.body)['title'], 'Updated');
+    expect(jsonDecode(authorized.body)['createdAt'], snapshot['createdAt']);
+    final stored = await client.get(private, headers: adminHeaders);
+    expect(jsonDecode(stored.body), jsonDecode(authorized.body));
+  });
+
+  test('the server sets creation time and even the owner cannot change it',
+      () async {
+    final client = _transport(await buildAuthorizationExample());
+    addTearDown(client.close);
+    final login = await client.post(Uri.parse('$_origin/auth/login'),
+        body: jsonEncode({'username': 'alice', 'password': 'password123'}));
+    final headers = {
+      'Authorization': "Bearer ${jsonDecode(login.body)['access_token']}",
+      'Content-Type': 'application/json',
+    };
+    final id = UuidValue.generate();
+    final item = Uri.parse('$_origin/documents/$id');
+    final old = DateTime.utc(2000).toIso8601String();
+    final created = await client.post(Uri.parse('$_origin/documents'),
+        headers: headers,
+        body: jsonEncode({
+          'id': id.uuid,
+          'title': 'Notes',
+          'content': 'One',
+          'ownerId': 'user-alice-id',
+          'createdAt': old,
+          'updatedAt': old,
+        }));
+    expect(created.statusCode, 201);
+    final initial = jsonDecode(created.body) as Map<String, dynamic>;
+    expect(initial['createdAt'], isNot(old));
+    final forged = await client.put(item,
+        headers: headers, body: jsonEncode({...initial, 'createdAt': old}));
+    expect(forged.statusCode, 403);
+    final allowed = await client.put(item,
+        headers: headers,
+        body: jsonEncode({...initial, 'updatedAt': old, 'content': 'Two'}));
+    expect(allowed.statusCode, 200);
+    final stored = jsonDecode((await client.get(item, headers: headers)).body);
+    expect(stored['createdAt'], initial['createdAt']);
+    expect(stored['updatedAt'], isNot(old));
+    expect(stored['content'], 'Two');
   });
 
   test('the documented filter returns one user and email errors do not persist',

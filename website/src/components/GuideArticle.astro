@@ -1,0 +1,14 @@
+---
+// Keep repository links, heading IDs and formatting intact. Insert the web tools
+// after the introduction, before the first explanatory section.
+import { revision } from '../lib/repository';
+const article = (await Astro.slots.render('default'))
+  .replace('git checkout --detach &lt;commit&gt;', 'git checkout --detach ' + revision);
+const end = article.indexOf('</p>') + 4;
+if (end < 4) throw new Error('Guide needs an introduction');
+---
+<article class="prose">
+  <Fragment set:html={article.slice(0, end)} />
+  <slot name="tools" />
+  <Fragment set:html={article.slice(end)} />
+</article>

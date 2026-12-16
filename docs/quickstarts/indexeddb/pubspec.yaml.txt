@@ -1,0 +1,17 @@
+name: dddart_indexeddb_quickstart
+publish_to: none
+environment:
+  sdk: '>=3.13.7 <4.0.0'
+dependencies:
+  dddart:
+    git:
+      url: https://github.com/continuousimagination/dddart.git
+      ref: 712a3ac54854e3ffa5e14376615c7d75984503dc
+      path: packages/dddart
+  dddart_repository_indexeddb:
+    git:
+      url: https://github.com/continuousimagination/dddart.git
+      ref: 712a3ac54854e3ffa5e14376615c7d75984503dc
+      path: packages/dddart_repository_indexeddb
+  idb_shim: 2.10.1+1
+  web: ^1.1.0

@@ -66,7 +66,7 @@ for (const [source, url] of pages) {
   }
   assert.equal(index.get(url)?.text, code, `Search must index the complete file: ${source}`);
   const extension = posix.extname(source.replace(/\.txt$/, ''));
-  const language = { '.dart': 'dart', '.yaml': 'yaml' }[extension] ?? 'text';
+  const language = { '.dart': 'dart', '.yaml': 'yaml', '.html': 'html' }[extension] ?? 'text';
   const rendered = xpath(url, `string(//pre[@data-language="${language}"]/code)`);
   // Astro strips one final line ending; xmllint versions differ on adding one.
   const expected = code.replace(/\r\n/g, '\n').replace(/\n$/, '');
@@ -91,7 +91,11 @@ for (const [source, url] of pages) {
 const panels = { order: 'core/bin/main', repository: 'core/bin/repository', reservation: 'reservation/lib/reservation' };
 for (const [panel, file] of Object.entries(panels)) {
   const code = xpath('/dddart/', `string(//*[@id="panel-${panel}"]//pre/code)`);
-  assert.equal(code.trimEnd(), snippets[`docs/quickstarts/${file}.dart`].text.trimEnd(), `Homepage ${panel} tab`);
+  const source = snippets[`docs/quickstarts/${file}.dart`].text;
+  if (panel === 'order') {
+    assert.ok(code.trim().startsWith('void place()') && code.includes('throw StateError') && code.includes('raiseEvent'));
+    assert.ok(source.includes(code.trimEnd().replace(/^/gm, '  ')), 'Order preview must be an exact method from main.dart');
+  } else assert.equal(code.trimEnd(), source.trimEnd(), `Homepage ${panel} tab`);
 }
 
 function guideUrl(projectPath) {
@@ -110,9 +114,18 @@ for (const workflow of workflows) {
   checkPubspecLink(hrefs(guide, '//article//a/@href'), guide, projectPath + '/' + pubspec.source);
   const links = hrefs(guide, '//main//a/@href');
   assert.ok(links.includes(`/dddart/downloads/${workflow.name}.zip`), `Missing app download in ${guide}`);
-  const expected = workflow.commandsFiles.filter(file => file !== 'guide_commands.sh')
+  const expected = workflow.commandsFiles.filter(file => ['setup.sh', 'commands.sh'].includes(file))
     .map(file => snippets[projectPath + '/' + file].text.trim()).join('\n');
-  const help = '//details[@class="download-help"]';
+  const help = '//section[@data-quickstart]';
+  const manifest = readFileSync(new URL(projectPath + '/pubspec.yaml.txt', root), 'utf8');
+  const sdk = manifest.match(/sdk: '([^']+)'/)[1];
+  const pin = manifest.match(/ref: (\w{40})/)[1];
+  assert.ok(xpath(guide, `string(${help})`).includes(sdk), 'Missing Dart SDK range in '+guide);
+  assert.ok(hrefs(guide, help + '//a/@href').some(link => link.endsWith('/commit/'+pin)), 'Missing pin in '+guide);
+  if (workflow.runs.length) {
+    assert.equal(xpath(guide, `string(${help}//div[@class="expected"]/pre)`).trim(),
+      snippets[projectPath+'/'+workflow.runs[0].stdoutFile].text.trim(), guide + ' expected output');
+  }
   assert.equal(xpath(guide, `string(${help}//pre/code)`).trim(), expected, `ZIP commands in ${guide}`);
   if (workflow.service !== 'none') {
     assert.ok(hrefs(guide, help + '//a/@href').some(link => link.startsWith('#start-')),

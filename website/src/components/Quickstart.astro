@@ -1,0 +1,53 @@
+---
+import { Code } from 'astro:components';
+import { base, repo } from '../lib/site';
+import { apps, prerequisites } from '../lib/quickstarts';
+interface Props { app: typeof apps[number]; sections: { text: string; slug: string }[] }
+const { app, sections } = Astro.props;
+const requirements = await prerequisites(app.guide);
+const service = app.service !== 'none' && sections.find(h => h.text.startsWith('Start '));
+const follow = app.compile?.length ? sections.find(h => /serve|receive a command/i.test(h.text)) : null;
+const setup = sections.find(h => h.slug === 'set-up-the-application');
+---
+<section class="quickstart" aria-label="Run the standalone app" data-quickstart={app.name}>
+  <div class="app-heading">
+    <strong>Run the standalone app</strong>
+    <a class="download" href={`${base}downloads/${app.name}.zip`} download>Download ZIP ↓</a>
+  </div>
+  <div class="requirements">
+    Dart <b>{app.sdk}</b> · Git · Network access ·
+    Tested with <a href={`${repo}/commit/${app.pin}`}>{app.pin.slice(0, 7)}</a>
+  </div>
+  {requirements !== 'Dart' && <p>{requirements}.</p>}
+  {service && <p><a href={`#${service.slug}`}>{service.text}</a> in a fresh disposable instance before running the app.</p>}
+  <p>Unzip outside the checkout. Open a shell in <code>{app.name}/</code> beside <code>pubspec.yaml</code> and run the following Bash commands.</p>
+  <Code code={app.commands} lang="sh" theme="github-dark" />
+  {app.expected && <div class="expected">
+    <strong>Expected output</strong>
+    <pre>{app.expected}</pre>
+  </div>}
+  {follow && <p>Next step · <a href={`#${follow.slug}`}>{follow.text}</a></p>}
+  <div class="paths">
+    <details>
+      <summary>Project files ({app.files.length})</summary>
+      <nav aria-label="Project files">{app.files.map(file => <a href={file.url}>{file.name}</a>)}</nav>
+    </details>
+    {setup && <a href={`#${setup.slug}`}>Build it yourself →</a>}
+  </div>
+</section>
+<style>
+  .quickstart { background: white; border: 1px solid var(--line); border-radius: 10px; padding: clamp(16px,3vw,26px); margin: 24px 0; font-size: .94rem; }
+  .app-heading,.paths { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap: .75rem; }
+  .app-heading strong { font-size:1.15rem; }
+  .quickstart .download { background:var(--teal);color:white; border-radius:6px; padding:8px 14px; text-decoration:none; font-size:14px; font-weight:650; }
+  .download:hover { background:#004f4b; }
+  .requirements { margin: .85rem 0; font-size:.86rem; color:var(--muted); }
+  .quickstart p { margin: .5rem 0; }
+  .quickstart :global(.code-block pre) { margin: .75rem 0; }
+  .expected strong { font-size: .8rem; color: var(--muted); }
+  .expected pre { margin: 2px 0 .75rem; white-space: pre-wrap; overflow-wrap:anywhere; color:var(--ink); background:transparent!important; border:0; padding:0; }
+  .paths { align-items:start; border-top: 1px solid var(--line); margin-top:1rem; padding-top:.85rem; font-size: .9rem; }
+  details { min-width:0; }
+  summary { cursor:pointer; font-weight:600; color:var(--teal); }
+  nav { display:grid; overflow-wrap:anywhere; }
+</style>

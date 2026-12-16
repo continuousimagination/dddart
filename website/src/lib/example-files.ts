@@ -35,7 +35,7 @@ type SourceListing = {
 function exampleFile({ route, ...file }: SourceListing) {
   const { name } = file;
   const slug = route + '/' + name.replace(/\.dart$/, '');
-  const language = name.endsWith('.dart') ? 'dart' : name.endsWith('.yaml') ? 'yaml' : 'text';
+  const language = name.endsWith('.dart') ? 'dart' : name.endsWith('.yaml') ? 'yaml' : name.endsWith('.html') ? 'html' : 'text';
   return { ...file, slug, language, url: `${base}examples/${slug}/` } as const;
 }
 

@@ -1,32 +1,38 @@
 ---
 import { Code } from 'astro:components';
 import Base from '../layouts/Base.astro';
-import { doc } from '../lib/site';
+import { getEntry } from 'astro:content';
+import { readDocument } from '../lib/documents';
+import { base, doc } from '../lib/site';
 import '../styles/home.css';
 import { readQuickstart } from '../lib/example-files';
 
+const { description } = await readDocument((await getEntry('docs', 'README.md'))!);
 const examples = [
-  { id: 'order', title: 'Place an order', file: 'main.dart', guide: 'getting-started', link: 'Run the order example', code: readQuickstart('docs/quickstarts/core/bin/main.dart') },
-  { id: 'repository', title: 'Store a note', file: 'repository.dart', guide: 'repositories', link: 'Run the repository example', code: readQuickstart('docs/quickstarts/core/bin/repository.dart') },
-  { id: 'reservation', title: 'Confirm a reservation', file: 'lib/reservation.dart', guide: 'reservation', link: 'Build the reservation app', code: readQuickstart('docs/quickstarts/reservation/lib/reservation.dart') },
+  { id: 'order', title: 'Place an order', file: 'main.dart', guide: 'getting-started', link: 'Open the order guide', source: 'core/bin/main', code: readQuickstart('docs/quickstarts/core/bin/main.dart') },
+  { id: 'repository', title: 'Store a note', file: 'repository.dart', guide: 'repositories', link: 'Open the repository guide', source: 'core/bin/repository', code: readQuickstart('docs/quickstarts/core/bin/repository.dart') },
+  { id: 'reservation', title: 'Confirm a reservation', file: 'lib/reservation.dart', guide: 'reservation', link: 'Build the reservation app', source: 'reservation/lib/reservation', code: readQuickstart('docs/quickstarts/reservation/lib/reservation.dart') },
 ];
+// Show the rule above the fold, extracted from the tested order instead of a second Dart snippet.
+const orderRule = examples[0].code.match(/^  void place\(\) \{[\s\S]*?^  \}/m)?.[0].replace(/^  /gm, '');
+if (!orderRule) throw new Error('Missing place() in the order quickstart');
 const guides = [
   { slug: 'reservation', title: 'Confirm a reservation once', text: 'Test the rule, save the booking in SQLite and send an HTTP request. See how the app handles a second attempt.' },
   { slug: 'repositories', title: 'Keep data between runs', text: 'Move from an in-memory repository to a database that fits your app.' },
-  { slug: 'http', title: 'Expose a model over HTTP', text: 'Serve a public resource and choose which operations require a signed-in caller.' },
+  { slug: 'http', title: 'Expose a model over HTTP', text: 'Read a public note, reject an anonymous edit and allow an authorized update.' },
 ];
 ---
-<Base title="dddart" description="Learn domain-driven design in Dart. Model an order, save it through a repository, and react to its domain event." home>
+<Base title="dddart" description={description} home>
   <main id="main-content">
     <section class="hero">
       <div class="hero-inner">
         <div>
           <h1>Domain-driven<br />design <span>in Dart.</span></h1>
-          <p class="hero-description">An order can be placed once. Where does that rule belong?</p>
-          <p class="hero-detail">Put it in the order itself. In your first DDDart program, you’ll place an order, save it in memory, and listen for the event it raises. Start with Dart, Git and a network connection.</p>
+          <p class="hero-description">{description}</p>
+          <p class="hero-detail">An order can be placed once. Where does that rule belong? Put it in the order itself.</p>
           <div class="button-row">
             <a class="button button-lime" href={doc('getting-started')}>Build your first model <span aria-hidden="true">↗</span></a>
-            <a class="text-link" href={doc('philosophy')}>Why model the domain?</a>
+            <a class="text-link" href={doc('reference/git_installation')}>Use in an existing app</a>
           </div>
         </div>
         <div class="code-window">
@@ -37,8 +43,11 @@ const guides = [
           </div>
           {examples.map((example, i) => (
             <div role="tabpanel" id={`panel-${example.id}`} aria-labelledby={`tab-${example.id}`} hidden={i !== 0}>
-              <p class="code-filename">{example.file}</p>
-              <Code code={example.code} lang="dart" theme="github-dark" />
+              <div class="code-filename">
+                <span>{example.file}</span>
+                <a href={`${base}examples/quickstarts/${example.source}/`}>View full file ↗</a>
+              </div>
+              <Code code={example.id === 'order' ? orderRule : example.code} lang="dart" theme="github-dark" />
               <a class="code-caption" href={doc(example.guide)}>{example.link} <span aria-hidden="true">→</span></a>
             </div>
           ))}

@@ -1,0 +1,19 @@
+---
+import { doc } from '../lib/site';
+export function getStaticPaths() {
+  return ['docs', 'examples'].map(directory => ({ params: { directory } }));
+}
+const guide = Astro.params.directory === 'docs' ? 'overview' : 'examples';
+const url = doc(guide);
+const name = guide === 'overview' ? 'Documentation overview' : 'Example catalog';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>{name} · DDDart</title>
+    <meta name="description" content={`Continue to the DDDart ${name.toLowerCase()}.`} />
+    <meta http-equiv="refresh" content={`0;url=${url}`} />
+    <link rel="canonical" href={new URL(url, Astro.site)} />
+  </head>
+  <body><main><h1><a href={url}>{name}</a></h1></main></body>
+</html>
