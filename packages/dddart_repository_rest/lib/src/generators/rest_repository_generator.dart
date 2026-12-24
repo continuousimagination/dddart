@@ -457,11 +457,20 @@ class RestRepositoryGenerator
       () => _connection.client.get(_identityUri(id), headers: {'Accept': 'application/json'}),
       operation: 'retrieve versioned $className',
     );
-    if (response.statusCode != 200) throw _mapHttpException(response.statusCode, response.body);
+    if (response.statusCode != 200) {
+      throw _mapHttpException(response.statusCode, response.body);
+    }
     final revision = decodeRestRevisionETag(response.headers['etag']);
-    if (revision == null) throw const ConditionalCapabilityUnsupportedException();
+    if (revision == null) {
+      throw const ConditionalCapabilityUnsupportedException();
+    }
     final aggregate = _serializer.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
-    if (aggregate.id != id) throw const RepositoryException('Response identity does not match requested identity', type: RepositoryExceptionType.constraint);
+    if (aggregate.id != id) {
+      throw const RepositoryException(
+        'Response identity does not match requested identity',
+        type: RepositoryExceptionType.constraint,
+      );
+    }
     return VersionedAggregate(aggregate, revision);
   }
 
@@ -495,10 +504,15 @@ class RestRepositoryGenerator
       );
       _checkConditionalResponse(response.statusCode, response.body, aggregate.id, expected);
       final revision = decodeRestRevisionETag(response.headers['etag']);
-      if (revision == null) throw const ConditionalWriteUncertainException();
+      if (revision == null) {
+        throw const ConditionalWriteUncertainException();
+      }
       return revision;
     } on RepositoryException catch (error) {
-      if (error.type == RepositoryExceptionType.connection || error.type == RepositoryExceptionType.timeout) throw ConditionalWriteUncertainException(cause: error);
+      if (error.type == RepositoryExceptionType.connection ||
+          error.type == RepositoryExceptionType.timeout) {
+        throw ConditionalWriteUncertainException(cause: error);
+      }
       rethrow;
     }
   }
@@ -514,16 +528,27 @@ class RestRepositoryGenerator
       );
       _checkConditionalResponse(response.statusCode, response.body, id, expected);
     } on RepositoryException catch (error) {
-      if (error.type == RepositoryExceptionType.connection || error.type == RepositoryExceptionType.timeout) throw ConditionalWriteUncertainException(cause: error);
+      if (error.type == RepositoryExceptionType.connection ||
+          error.type == RepositoryExceptionType.timeout) {
+        throw ConditionalWriteUncertainException(cause: error);
+      }
       rethrow;
     }
   }
 
   void _checkConditionalResponse(int status, String body, $identityType id, ExpectedRevision expected) {
-    if (status == 412) throw RevisionConflictException(id, expected);
-    if (status == 501) throw const ConditionalCapabilityUnsupportedException();
-    if (status >= 500) throw ConditionalWriteUncertainException(cause: _mapHttpException(status, body));
-    if (status != 200 && status != 201 && status != 204) throw _mapHttpException(status, body);
+    if (status == 412) {
+      throw RevisionConflictException(id, expected);
+    }
+    if (status == 501) {
+      throw const ConditionalCapabilityUnsupportedException();
+    }
+    if (status >= 500) {
+      throw ConditionalWriteUncertainException(cause: _mapHttpException(status, body));
+    }
+    if (status != 200 && status != 201 && status != 204) {
+      throw _mapHttpException(status, body);
+    }
   }
 ''';
 

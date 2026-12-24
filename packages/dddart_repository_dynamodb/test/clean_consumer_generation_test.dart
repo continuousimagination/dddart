@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 
 void main() {
   test(
-    'a clean consumer compiles explicit custom read implementations',
+    'a clean consumer analyzes generated code and compiles custom reads',
     () async {
       final packageRoot = _findPackageRoot();
       final packagesRoot = packageRoot.parent;
@@ -12,6 +12,13 @@ void main() {
         'dddart_repository_dynamodb_clean_consumer_',
       );
       addTearDown(() => fixture.deleteSync(recursive: true));
+
+      // Include generated parts, which the repository's own analysis excludes.
+      File('${fixture.path}/analysis_options.yaml').writeAsStringSync('''
+linter:
+  rules:
+    - curly_braces_in_flow_control_structures
+''');
 
       File('${fixture.path}/pubspec.yaml').writeAsStringSync('''
 name: dddart_repository_dynamodb_clean_consumer

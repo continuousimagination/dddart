@@ -364,9 +364,13 @@ class MongoRepositoryGenerator
     final key = encodeMongoIdentityKey<$identityType>(_identityCodecs, id);
     try {
       final doc = await _collection.modernFindOne(selector: where.eq('_id', key), rawOptions: const {'readPreference': {'mode': 'primary'}});
-      if (doc == null) throw RepositoryException('$className with ID \$id not found', type: RepositoryExceptionType.notFound);
+      if (doc == null) {
+        throw RepositoryException('$className with ID \$id not found', type: RepositoryExceptionType.notFound);
+      }
       final aggregate = fromDocument(doc);
-      if (aggregate.id != id) throw const DeserializationException('Stored identity does not match requested key');
+      if (aggregate.id != id) {
+        throw const DeserializationException('Stored identity does not match requested key');
+      }
       return VersionedAggregate(aggregate, doc['__dddart_revision'] as String);
     } on RepositoryException { rethrow; }
     catch (error) { throw RepositoryException('Failed versioned read: \$error', cause: error); }
@@ -397,7 +401,9 @@ class MongoRepositoryGenerator
 
   Future<String> _saveAggregate($className aggregate, {ExpectedRevision? expected}) async {
     final key = encodeMongoIdentityKey<$identityType>(_identityCodecs, aggregate.id);
-    if (!_database.isConnected) throw RepositoryException('MongoDB connection is not open', type: RepositoryExceptionType.connection);
+    if (!_database.isConnected) {
+      throw RepositoryException('MongoDB connection is not open', type: RepositoryExceptionType.connection);
+    }
     final doc = _serializer.toJson(aggregate);
     final revision = UuidValue.generate().uuid;
     doc['_id'] = key;
@@ -407,15 +413,21 @@ class MongoRepositoryGenerator
       if (expected?.isAbsent ?? false) {
         final result = await _collection.insertOne(doc, writeConcern: concern);
         validateMongoWriteResult(result, id: aggregate.id, expected: expected);
-        if (result.nInserted != 1) throw ConditionalWriteUncertainException(cause: result);
+        if (result.nInserted != 1) {
+          throw ConditionalWriteUncertainException(cause: result);
+        }
       } else {
         final filter = where.eq('_id', key);
         if (expected != null) filter.eq('__dddart_revision', expected.revision);
         final result = await _collection.replaceOne(filter, doc,
           upsert: expected == null, writeConcern: concern, collation: CollationOptions('simple'));
         validateMongoWriteResult(result, id: aggregate.id, expected: expected);
-        if (expected != null && result.nMatched == 0) throw RevisionConflictException(aggregate.id, expected);
-        if (result.nMatched + result.nUpserted < 1) throw ConditionalWriteUncertainException(cause: result);
+        if (expected != null && result.nMatched == 0) {
+          throw RevisionConflictException(aggregate.id, expected);
+        }
+        if (result.nMatched + result.nUpserted < 1) {
+          throw ConditionalWriteUncertainException(cause: result);
+        }
       }
       return revision;
     } on RepositoryException { rethrow; }
@@ -435,7 +447,9 @@ class MongoRepositoryGenerator
 
   Future<void> _deleteAggregate($identityType id, {ExpectedRevision? expected}) async {
     final key = encodeMongoIdentityKey<$identityType>(_identityCodecs, id);
-    if (!_database.isConnected) throw RepositoryException('MongoDB connection is not open', type: RepositoryExceptionType.connection);
+    if (!_database.isConnected) {
+      throw RepositoryException('MongoDB connection is not open', type: RepositoryExceptionType.connection);
+    }
     try {
       if (expected?.isAbsent ?? false) {
         // A primary-side no-op asserts absence without deleting a competing record.
@@ -445,8 +459,12 @@ class MongoRepositoryGenerator
           upsert: false,
           findAndModifyOptions: FindAndModifyOptions(writeConcern: const WriteConcern(w: 'majority', wtimeout: 5000, fsync: false)),
         );
-        if (!assertion.success || assertion.serverResponse.containsKey('writeConcernError')) throw ConditionalWriteUncertainException(cause: assertion);
-        if (assertion.value != null) throw RevisionConflictException(id, expected!);
+        if (!assertion.success || assertion.serverResponse.containsKey('writeConcernError')) {
+          throw ConditionalWriteUncertainException(cause: assertion);
+        }
+        if (assertion.value != null) {
+          throw RevisionConflictException(id, expected!);
+        }
         return;
       }
       final filter = where.eq('_id', key);
@@ -456,7 +474,9 @@ class MongoRepositoryGenerator
         collation: CollationOptions('simple'));
       validateMongoWriteResult(result, id: id, expected: expected);
       if (result.nRemoved == 0) {
-        if (expected != null) throw RevisionConflictException(id, expected);
+        if (expected != null) {
+          throw RevisionConflictException(id, expected);
+        }
         throw RepositoryException('$className with ID \$id not found', type: RepositoryExceptionType.notFound);
       }
     } on RepositoryException { rethrow; }
