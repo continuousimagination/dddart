@@ -13,5 +13,6 @@
   "docs/quickstarts/json/README.md": "serialization",
   "docs/quickstarts/reservation/README.md": "reservation",
   "docs/quickstarts/rest/README.md": "http",
+  "docs/quickstarts/task_tracker/README.md": "task-tracker",
   "packages/dddart_webhooks/README.md": "integrations"
 }

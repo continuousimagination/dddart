@@ -1,6 +1,6 @@
 ---
 import { Code } from 'astro:components';
-import { base, repo } from '../lib/site';
+import { base, doc, repo } from '../lib/site';
 import { apps, prerequisites } from '../lib/quickstarts';
 interface Props { app: typeof apps[number]; sections: { text: string; slug: string }[] }
 const { app, sections } = Astro.props;
@@ -22,6 +22,7 @@ const setup = sections.find(h => h.slug === 'set-up-the-application');
   {service && <p><a href={`#${service.slug}`}>{service.text}</a> in a fresh disposable instance before running the app.</p>}
   <p>Unzip outside the checkout. Open a shell in <code>{app.name}/</code> beside <code>pubspec.yaml</code> and run the following Bash commands.</p>
   <Code code={app.commands} lang="sh" theme="github-dark" />
+  {app.generation && <p><a href={doc('examples') + '#analyzer-version-warning'}>Analyzer version warning during generation?</a></p>}
   {app.expected && <div class="expected">
     <strong>Expected output</strong>
     <pre>{app.expected}</pre>

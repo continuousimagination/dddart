@@ -291,9 +291,13 @@ class DynamoRepositoryGenerator
       final response = await _connection.client.getItem(tableName: tableName,
         key: {'id': AttributeValue(s: key)}, consistentRead: true);
       final item = response.item;
-      if (item == null || item.isEmpty) throw RepositoryException('$className with ID \$id not found', type: RepositoryExceptionType.notFound);
+      if (item == null || item.isEmpty) {
+        throw RepositoryException('$className with ID \$id not found', type: RepositoryExceptionType.notFound);
+      }
       final aggregate = fromItem(item);
-      if (aggregate.id != id) throw const DeserializationException('Stored identity does not match requested key');
+      if (aggregate.id != id) {
+        throw const DeserializationException('Stored identity does not match requested key');
+      }
       return VersionedAggregate(aggregate, item['__dddart_revision']!.s!);
     } on RepositoryException { rethrow; }
     catch (error) { throw _mapDynamoException(error, 'getVersioned'); }
@@ -338,7 +342,9 @@ class DynamoRepositoryGenerator
       );
       return revision;
     } on ConditionalCheckFailedException {
-      if (expected != null) throw RevisionConflictException(aggregate.id, expected);
+      if (expected != null) {
+        throw RevisionConflictException(aggregate.id, expected);
+      }
       rethrow;
     } on ResourceNotFoundException catch (error) { throw _mapDynamoException(error, 'save'); }
     catch (error) { throw ConditionalWriteUncertainException(cause: error); }
@@ -365,7 +371,9 @@ class DynamoRepositoryGenerator
         expressionAttributeValues: expected == null || expected.isAbsent ? null : {':expected': AttributeValue(s: expected.revision)},
       );
     } on ConditionalCheckFailedException {
-      if (expected != null) throw RevisionConflictException(id, expected);
+      if (expected != null) {
+        throw RevisionConflictException(id, expected);
+      }
       throw RepositoryException('$className with ID \$id not found', type: RepositoryExceptionType.notFound);
     } on ResourceNotFoundException catch (error) { throw _mapDynamoException(error, 'deleteById'); }
     catch (error) { throw ConditionalWriteUncertainException(cause: error); }

@@ -21,6 +21,7 @@ from a [standalone app](quickstarts/core/pubspec.yaml.txt).
 | Goal | Example | What you need |
 | --- | --- | --- |
 | Model an aggregate and publish a local event | [Core](quickstarts/core/README.md) | Dart |
+| Build a task list with filters, paging and safe updates | [Task tracker](quickstarts/task_tracker/README.md) | Native Dart and the SQLite library |
 | Test a private rule through JSON, storage and HTTP | [Confirm a reservation](quickstarts/reservation/README.md) | Native Dart, SQLite and an ephemeral loopback port |
 | Generate a JSON serializer for a model | [JSON](quickstarts/json/README.md) | Dart and the builders in the example pubspec |
 | Layer environment variables over a YAML file | [Configuration](quickstarts/configuration/README.md) | Native Dart |
@@ -107,8 +108,27 @@ commands in its guide instead.
 | Works in the checkout but fails in a new app | Workspace resolution can supply siblings. Keep the Git ref and all root overrides from the standalone manifest, then inspect `dart pub deps` |
 | `Undefined name 'jsonEncode'` or `jsonDecode` in a generated file | Import `dart:convert` in the source library with the `part` directive and generate again |
 | `No named parameter` or a private-field diagnostic | Match fields with named parameters on the unnamed constructor, or map private state to a [storage record](quickstarts/reservation/README.md) |
-| A warning says the analyzer may not fully support your current SDK version | Check that generation finished, run `dart analyze`, then run the documented program. The [builder dependency range](../packages/dddart_json/pubspec.yaml) constrains analyzer upgrades. Keep major tooling changes separate from your model |
+| A warning says the analyzer may not fully support your current SDK version | [Check the build result](#analyzer-version-warning) before changing any dependencies |
 | Pub cannot find a DDDart package | Use the linked example pubspec or follow [Git installation](GIT_INSTALLATION.md) |
 | A generated library or type is missing | Run the quickstart's build step from the package owning the model |
 | A browser build includes native IO | Move the native adapter to the server or choose a [browser-compatible composition](guides/contracts.md) |
 | An external sample cannot connect | Review its service, address, credentials, and provider setup |
+
+### Analyzer version warning
+
+During `build_runner`, you may see “Your current `analyzer` version may not
+fully support your current SDK version.” The generator uses an analyzer
+package with its own supported language version. This can happen on a
+supported SDK even when the example builds successfully.
+
+1. Look for a successful build. If generation failed, start with the first
+   error and the file it names. Check [private fields](SERIALIZATION.md#rebuild-private-state)
+   if the generator cannot reconstruct the model.
+2. Run `dart analyze`, then the tests or program in the guide. Compare the
+   result with the expected output. If those pass, continue with the example.
+3. Avoid adding the suggested latest `analyzer` or forcing an override.
+   It can conflict with the [JSON builder](../packages/dddart_json/pubspec.yaml)
+   and [SQLite generator](../packages/dddart_repository_sqlite/pubspec.yaml).
+   If Pub reports “version solving failed” after you tried that change, undo
+   just that change and run `dart pub get` again. For an existing app, inspect
+   `dart pub deps` for other builders that constrain the same packages.

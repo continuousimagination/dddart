@@ -17,8 +17,8 @@ const examples = [
 const orderRule = examples[0].code.match(/^  void place\(\) \{[\s\S]*?^  \}/m)?.[0].replace(/^  /gm, '');
 if (!orderRule) throw new Error('Missing place() in the order quickstart');
 const guides = [
+  { slug: 'task-tracker', title: 'Build a task tracker', text: 'Start in memory, keep data between runs with SQLite and list open tasks. Try a second edit with an old copy.' },
   { slug: 'reservation', title: 'Confirm a reservation once', text: 'Test the rule, save the booking in SQLite and send an HTTP request. See how the app handles a second attempt.' },
-  { slug: 'repositories', title: 'Keep data between runs', text: 'Move from an in-memory repository to a database that fits your app.' },
   { slug: 'http', title: 'Expose a model over HTTP', text: 'Read a public note, reject an anonymous edit and allow an authorized update.' },
 ];
 ---

@@ -77,6 +77,100 @@
       ]
     },
     {
+      "name": "task_tracker",
+      "packages": [
+        "dddart",
+        "dddart_json",
+        "dddart_serialization",
+        "dddart_repository_sqlite"
+      ],
+      "allowedLocalPackages": [
+        "dddart",
+        "dddart_json",
+        "dddart_repository_sql",
+        "dddart_repository_sqlite",
+        "dddart_serialization"
+      ],
+      "service": "none",
+      "generation": true,
+      "files": [
+        {
+          "source": "analysis_options.yaml",
+          "destination": "analysis_options.yaml"
+        },
+        {
+          "source": "lib/task.dart",
+          "destination": "lib/task.dart"
+        },
+        {
+          "source": "test/task_test.dart",
+          "destination": "test/task_test.dart"
+        },
+        {
+          "source": "bin/memory.dart",
+          "destination": "bin/memory.dart"
+        },
+        {
+          "source": "lib/record.dart",
+          "destination": "lib/record.dart"
+        },
+        {
+          "source": "test/record_test.dart",
+          "destination": "test/record_test.dart"
+        },
+        {
+          "source": "lib/database.dart",
+          "destination": "lib/database.dart"
+        },
+        {
+          "source": "test/storage_test.dart",
+          "destination": "test/storage_test.dart"
+        },
+        {
+          "source": "lib/queries.dart",
+          "destination": "lib/queries.dart"
+        },
+        {
+          "source": "test/queries_test.dart",
+          "destination": "test/queries_test.dart"
+        },
+        {
+          "source": "lib/complete.dart",
+          "destination": "lib/complete.dart"
+        },
+        {
+          "source": "test/complete_test.dart",
+          "destination": "test/complete_test.dart"
+        },
+        {
+          "source": "bin/tasks.dart",
+          "destination": "bin/tasks.dart"
+        },
+        {
+          "source": "test/migration_test.dart",
+          "destination": "test/migration_test.dart"
+        },
+        {
+          "source": "pubspec.yaml.txt",
+          "destination": "pubspec.yaml"
+        }
+      ],
+      "runs": [
+        {
+          "path": "bin/tasks.dart",
+          "stdoutFile": "expected/tasks.txt"
+        },
+        {
+          "path": "bin/memory.dart",
+          "stdoutFile": "expected/memory.txt"
+        }
+      ],
+      "commandsFiles": [
+        "commands.sh",
+        "memory.sh"
+      ]
+    },
+    {
       "name": "json",
       "packages": [
         "dddart",

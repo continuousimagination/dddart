@@ -212,6 +212,9 @@ void main() {
 ```
 <!-- /dddart-source -->
 
+If generation prints an [analyzer version warning](../../QUICKSTARTS.md#analyzer-version-warning),
+check the build result before changing dependencies.
+
 <!-- dddart-source: docs/quickstarts/reservation/setup.sh -->
 ```sh
 dart pub get

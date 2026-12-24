@@ -69,7 +69,7 @@ Save as `bin/main.dart`:
 ```dart
 import 'package:dddart_repository_mongodb/dddart_repository_mongodb.dart';
 
-import '../lib/note.dart';
+import 'package:dddart_mongodb_quickstart/note.dart';
 
 Future<void> main() async {
   final connection = MongoConnection(
@@ -97,6 +97,9 @@ Future<void> main() async {
 Run only against the [new MongoDB container](#start-mongodb) after the
 ping returns `ok: 1`. Stop that container when you finish, even if a command
 fails, with `docker stop dddart-quickstart-mongo`.
+
+If generation prints an [analyzer version warning](../../QUICKSTARTS.md#analyzer-version-warning),
+check the build result before changing dependencies.
 
 <!-- dddart-source: docs/quickstarts/mongodb/commands.sh -->
 ```sh

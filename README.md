@@ -5,6 +5,8 @@ Start in memory, then add JSON, storage, HTTP or events as you need them.
 
 - [Build your first model](docs/quickstarts/core/README.md): run an order example
   that saves an aggregate and reacts to a domain event.
+- [Build a task tracker](docs/quickstarts/task_tracker/README.md) step by step,
+  from a local event to a persistent task list with concurrent edits.
 - [Confirm a reservation once](docs/quickstarts/reservation/README.md) with
   domain tests, generated JSON, SQLite and a local HTTP endpoint.
 - [Find a runnable example](docs/QUICKSTARTS.md): generated JSON, database

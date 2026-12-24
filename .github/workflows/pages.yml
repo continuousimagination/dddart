@@ -56,7 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Install HTML validation tool
-        run: sudo apt-get update && sudo apt-get install -y libxml2-utils
+        run: sudo apt-get update && sudo apt-get install -y libxml2-utils libsqlite3-0
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -71,7 +71,7 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.13.7
-      - name: Run the downloaded core and IndexedDB apps
+      - name: Run the downloaded core, task tracker and IndexedDB apps
         run: npm run check:apps
       - name: Configure GitHub Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

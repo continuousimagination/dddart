@@ -69,7 +69,7 @@ Save as `bin/main.dart`:
 ```dart
 import 'package:dddart_repository_mysql/dddart_repository_mysql.dart';
 
-import '../lib/note.dart';
+import 'package:dddart_mysql_quickstart/note.dart';
 
 Future<void> main() async {
   final connection = MysqlConnection(
@@ -102,6 +102,9 @@ Future<void> main() async {
 Run only against the [new MySQL container](#start-mysql) after the
 query returns `1`. Stop that container when you finish, even if a command
 fails, with `docker stop dddart-quickstart-mysql`.
+
+If generation prints an [analyzer version warning](../../QUICKSTARTS.md#analyzer-version-warning),
+check the build result before changing dependencies.
 
 <!-- dddart-source: docs/quickstarts/mysql/commands.sh -->
 ```sh

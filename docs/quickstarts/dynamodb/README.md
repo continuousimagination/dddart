@@ -71,7 +71,7 @@ Save as `bin/main.dart`:
 ```dart
 import 'package:dddart_repository_dynamodb/dddart_repository_dynamodb.dart';
 
-import '../lib/note.dart';
+import 'package:dddart_dynamodb_quickstart/note.dart';
 
 Future<void> main() async {
   final connection = DynamoConnection.local();
@@ -107,6 +107,9 @@ Run only against the [new DynamoDB Local container](#start-dynamodb-local).
 If you see a connection error before the readiness message, check startup
 and retry `dart run bin/main.dart`. Stop your container when finished, even
 if a command fails, with `docker stop dddart-quickstart-dynamo`.
+
+If generation prints an [analyzer version warning](../../QUICKSTARTS.md#analyzer-version-warning),
+check the build result before changing dependencies.
 
 <!-- dddart-source: docs/quickstarts/dynamodb/commands.sh -->
 ```sh

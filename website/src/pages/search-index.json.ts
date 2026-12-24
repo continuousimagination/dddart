@@ -14,6 +14,7 @@ const synonyms: Record<string, string[]> = {
   'reference/git_installation': ['install', 'installation', 'install dddart', 'pubspec', 'pub.dev', 'dart pub add', 'devdependencies', 'dart version', 'flutter'],
   examples: ['example', 'examples', 'quickstarts', 'download', 'downloads', 'zip', 'integrations'],
   configuration: ['configuration', 'settings'],
+  'task-tracker': ['task tracker', 'task list', 'todo', 'to-do', 'step by step', 'build an app', 'task_tracker'],
   reservation: ['reservation', 'reservation quickstart', 'booking'],
   'packages/dddart_rest_client/example': ['device login', 'login'],
   modeling: ['entity', 'aggregate root', 'aggregate', 'value objects'],
@@ -25,6 +26,27 @@ const synonyms: Record<string, string[]> = {
   packages: ['platforms', 'supported platforms', 'adapters'],
   integrations: ['webhooks', 'webhook'],
   serialization: ['json', 'serialization'],
+};
+
+// Point common questions and actual diagnostics at the relevant part of a guide.
+const sectionAliases: Record<string, Record<string, string[]>> = {
+  repositories: {
+    'retrieve-multiple-records': ['list all', 'list all records', 'getall', 'find all', 'findall', 'get all', 'get all records', 'list records', 'retrieve multiple records', 'query a repository'],
+  },
+  'task-tracker': {
+    '5-list-and-filter-tasks': ['list tasks', 'filter', 'filter tasks', 'pagination', 'paging', 'limit offset', 'sqlite query'],
+    '8-migrate-an-existing-database': ['migration', 'schema migration', 'sqlite migration', 'migrate sqlite', 'no column named', 'add column'],
+    '3-restore-private-state-from-json': ['private field', 'private fields', 'cannot be reconstructed', 'private backing field'],
+  },
+  examples: {
+    'analyzer-version-warning': ['analyzer', 'analyzer warning', 'analyzer version', 'version solving failed', 'analyzer may not fully support'],
+  },
+  'reference/git_installation': {
+    'private-apps-and-published-libraries': ['invalid_dependency', 'publish_to', 'publish_to: none', 'git dependencies'],
+  },
+  'packages/dddart/domain_events_guide': {
+    'choose-an-event-bus-or-publisher': ['event publisher', 'eventbus vs eventpublisher', 'local publisher'],
+  },
 };
 
 export async function GET() {
@@ -44,6 +66,11 @@ export async function GET() {
       : guide || !slug.startsWith('packages/') ? 'Guides' : 'Packages';
     const sections = headings.filter(h => h.depth === 2 || h.depth === 3)
       .map(h => ({ name: h.text, id: h.slug }));
+    for (const [id, aliases] of Object.entries(sectionAliases[slug] ?? {})) {
+      const target = sections.find(section => section.id === id);
+      if (!target) throw new Error('Missing search destination: ' + slug + '#' + id);
+      Object.assign(target, { aliases });
+    }
     if (slug === 'reference/public_api') {
       sections.push(...declarations.map(({ name, id }) => ({ name, id })));
     }

@@ -15,7 +15,7 @@ const snippets = JSON.parse(execFileSync('bash', ['tool/documentation/validate.s
   cwd: root, encoding: 'utf8',
 }));
 
-function unpackAndRun(temp, name, firstRun) {
+function unpackAndRun(temp, name, ...steps) {
   const app = join(temp, name);
   const workflow = workflows.find(item => item.name === name);
   const zip = readFileSync(new URL('website/dist/downloads/' + name + '.zip', root));
@@ -35,19 +35,43 @@ function unpackAndRun(temp, name, firstRun) {
   // expected Dart commands, with explicit arguments and no shell evaluation.
   const source = file => snippets['docs/quickstarts/' + name + '/' + file].text;
   const commands = source('commands.sh').trim().split(/\r?\n/);
-  assert.deepEqual(commands, ['dart pub get', firstRun], name + ' first-run instructions changed');
+  assert.deepEqual(commands, ['dart pub get', ...steps], name + ' first-run instructions changed');
   for (const line of commands) {
     console.log(name + '.zip: ' + line);
     const [executable, ...args] = line.split(' ');
     const output = execFileSync(executable, args, {
       cwd: app, encoding: 'utf8', timeout: 180_000, stdio: ['ignore', 'pipe', 'inherit'],
     });
-    if (args[0] === 'run') {
+    if (args[0] === 'run' && args[1].endsWith('.dart')) {
       const run = workflow.runs.find(item => item.path === args[1]);
       assert.equal(output.replaceAll('\r\n', '\n'), source(run.stdoutFile), name + ' stdout');
     }
   }
   return app;
+}
+
+function checkTracker(temp) {
+  const app = unpackAndRun(temp, 'task_tracker',
+    'dart run build_runner build --delete-conflicting-outputs', 'dart analyze --fatal-infos',
+    'dart test', 'dart run bin/tasks.dart');
+  // Run each command in its own VM so a process-local map could not pass.
+  const run = (...args) => execFileSync('dart', ['run', 'bin/tasks.dart', ...args], {
+    cwd: app, encoding: 'utf8', timeout: 60_000,
+  }).trim();
+  const add = title => {
+    const result = run('add', title);
+    assert.match(result, /^Added [a-f0-9-]{36}$/);
+    return result.slice('Added '.length);
+  };
+  const id = add('Renew library card');
+  const milk = add('Buy milk');
+  assert.equal(run('complete', id), 'Completed ' + id);
+  assert.equal(run('open'), '[ ] Buy milk ' + milk);
+  assert.equal(run('complete', id), 'Already complete');
+  assert.deepEqual(run('list').split(/\r?\n/), [
+    '[ ] Buy milk ' + milk, '[x] Renew library card ' + id,
+  ]);
+  console.log('Verified task tracker persistence, filtering and a repeat command in separate processes.');
 }
 
 async function checkBrowser(app) {
@@ -111,6 +135,7 @@ try {
   unpackAndRun(temp, 'core', 'dart run bin/main.dart');
   const app = unpackAndRun(temp, 'indexeddb', 'dart compile js web/main.dart -o web/main.dart.js');
   await checkBrowser(app);
+  checkTracker(temp);
   console.log('Verified core output and IndexedDB save, update, refresh and delete in the built ZIPs.');
 } finally {
   rmSync(temp, { recursive: true, force: true });

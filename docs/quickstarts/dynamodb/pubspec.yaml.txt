@@ -6,22 +6,22 @@ dependencies:
   dddart:
     git:
       url: https://github.com/continuousimagination/dddart.git
-      ref: 712a3ac54854e3ffa5e14376615c7d75984503dc
+      ref: 323507b8471b4da5561073ba93051ed4e84ff3bf
       path: packages/dddart
   dddart_json:
     git:
       url: https://github.com/continuousimagination/dddart.git
-      ref: 712a3ac54854e3ffa5e14376615c7d75984503dc
+      ref: 323507b8471b4da5561073ba93051ed4e84ff3bf
       path: packages/dddart_json
   dddart_serialization:
     git:
       url: https://github.com/continuousimagination/dddart.git
-      ref: 712a3ac54854e3ffa5e14376615c7d75984503dc
+      ref: 323507b8471b4da5561073ba93051ed4e84ff3bf
       path: packages/dddart_serialization
   dddart_repository_dynamodb:
     git:
       url: https://github.com/continuousimagination/dddart.git
-      ref: 712a3ac54854e3ffa5e14376615c7d75984503dc
+      ref: 323507b8471b4da5561073ba93051ed4e84ff3bf
       path: packages/dddart_repository_dynamodb
 dev_dependencies:
   build_runner: ^2.4.0
@@ -29,20 +29,20 @@ dependency_overrides:
   dddart:
     git:
       url: https://github.com/continuousimagination/dddart.git
-      ref: 712a3ac54854e3ffa5e14376615c7d75984503dc
+      ref: 323507b8471b4da5561073ba93051ed4e84ff3bf
       path: packages/dddart
   dddart_json:
     git:
       url: https://github.com/continuousimagination/dddart.git
-      ref: 712a3ac54854e3ffa5e14376615c7d75984503dc
+      ref: 323507b8471b4da5561073ba93051ed4e84ff3bf
       path: packages/dddart_json
   dddart_repository_dynamodb:
     git:
       url: https://github.com/continuousimagination/dddart.git
-      ref: 712a3ac54854e3ffa5e14376615c7d75984503dc
+      ref: 323507b8471b4da5561073ba93051ed4e84ff3bf
       path: packages/dddart_repository_dynamodb
   dddart_serialization:
     git:
       url: https://github.com/continuousimagination/dddart.git
-      ref: 712a3ac54854e3ffa5e14376615c7d75984503dc
+      ref: 323507b8471b4da5561073ba93051ed4e84ff3bf
       path: packages/dddart_serialization

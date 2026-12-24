@@ -54,7 +54,28 @@ new one and calls the same `readTitle` function. Only the application setup
 needs to know which repository it uses. The SQLite model adds annotations
 and a generated part. Use the adapter in a native Dart or Flutter process.
 
-The generator implements CRUD. For a domain query, define an interface with
+## Retrieve multiple records
+
+To list all records, decide which rows the reader needs first. A basic
+`Repository<T, I>` loads a single aggregate by ID. There is no universal
+`getAll()`. Loading every object for a single screen would make the work
+grow with the table.
+
+The [task list](../quickstarts/task_tracker/README.md#5-list-and-filter-tasks)
+shows a complete query you can run without a checkout.
+
+| Decision | Task tracker example |
+| --- | --- |
+| Filter | `onlyOpen: true` omits completed tasks in SQL |
+| Sort | Priority first, then title and ID to break ties |
+| Page | Use `limit: 10, offset: 0` for the first page, then `offset: 10` for the next |
+| Restore | Convert each matching row to a `TaskRecord` with the generated helpers |
+
+For a small, stable set, fetch bounded pages until you receive fewer rows
+than requested. Concurrent inserts and deletes can move rows between pages.
+If that matters, choose a consistent snapshot or a cursor suited to your data.
+
+For a domain query shared by several adapters, define an interface with
 the method you need, then implement the method on the generated base. In the
 [SQLite checkout examples](../../packages/dddart_repository_sqlite/example/README.md),
 follow the setup commands and run `dart run custom_repository_example.dart`.
@@ -83,5 +104,5 @@ offers atomic changes across multiple records and operation receipts.
 Read the [conditional writes guide](../CONDITIONAL_WRITES.md)
 for the distinction between a confirmed conflict and an unknown outcome.
 
-For publication after a save, see [Events](../DISTRIBUTED_EVENTS.md). Storage
-and publication have separate failure behavior.
+After a save, choose [a local bus or a publisher](../../packages/dddart/DOMAIN_EVENTS_GUIDE.md#choose-an-event-bus-or-publisher).
+For delivery to another process, read [distributed events](../DISTRIBUTED_EVENTS.md).
