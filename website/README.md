@@ -21,8 +21,8 @@ built site. The check builds the site, verifies links, anchors, metadata,
 assets and search data, and runs the site checker regression tests. It uses
 Bash, jq and `xmllint` (on Ubuntu, install `libxml2-utils`).
 The two additional checks use installed Chrome. The first checks search,
-navigation and mobile layouts against the build. The second runs the core and
-IndexedDB ZIPs in temporary directories, using the Dart SDK, Git and network
+navigation and mobile layouts against the build. The second runs the core,
+task tracker and IndexedDB ZIPs in temporary directories, using the Dart SDK, Git and network
 access. [Documentation validation](../tool/documentation/README.md) checks
 the remaining workflows.
 

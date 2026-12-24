@@ -25,6 +25,7 @@
     "docs/quickstarts/rest/README.md": "current",
     "docs/quickstarts/slack_server/README.md": "current",
     "docs/quickstarts/sqlite/README.md": "current",
+    "docs/quickstarts/task_tracker/README.md": "current",
     "packages/dddart/CHANGELOG.md": "historical",
     "packages/dddart/DOMAIN_EVENTS_GUIDE.md": "current",
     "packages/dddart/IDENTITY_GUIDE.md": "current",

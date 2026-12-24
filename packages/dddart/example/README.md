@@ -21,6 +21,12 @@ Expect one logged failure, two items reserved and two orders audited.
 The listener awaits the operation inside a `try` block. Stream
 `onError` callbacks handle errors emitted by the stream.
 
+Run `dart run event_publication.dart` to let a repository notify the local
+bus. Expect `Two saves, one local notification.` A second scenario keeps
+later and rejected events pending for retry. Run `dart test` in the same
+directory for the [failure and delivery checks](test/event_publication_test.dart).
+See [which approach to use](../DOMAIN_EVENTS_GUIDE.md#choose-an-event-bus-or-publisher).
+
 ## Choose a program
 
 | Program | How it runs | What it shows |
@@ -32,4 +38,4 @@ The listener awaits the operation inside a `try` block. Stream
 | [logging_console.dart](logging_console.dart) | Local run | See registration and repository activity in the console. |
 | [logging_file.dart](logging_file.dart) | Local run | Read back a temporary log before automatic cleanup. |
 | [logging_hierarchical.dart](logging_hierarchical.dart) | Local run | Verify the third scenario inherits SEVERE and the fourth silences the event bus. |
-| [event_publication.dart](event_publication.dart) | Local run | Keep rejected events pending and acknowledge a successful retry. |
+| [event_publication.dart](event_publication.dart) | Local run | Adapt a local event bus to a repository publisher. Keep rejected events pending and acknowledge a successful retry. |

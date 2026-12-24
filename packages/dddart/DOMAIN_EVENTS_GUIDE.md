@@ -17,6 +17,34 @@ manifest and runnable program. The [core samples](example/README.md) cover multi
 listeners, event JSON, failures, logging and conditional writes. Distributed
 HTTP polling and AppSync use the [shared transport contract](../../docs/DISTRIBUTED_EVENTS.md).
 
+## Choose an event bus or publisher
+
+`EventBus` lets code in this process subscribe to events. Its `publish`
+method returns `void`. A repository's `eventPublisher` parameter expects an
+`EventPublisher` whose `publish` method returns `Future<bool>`. The repository
+needs that result to decide which occurrences to acknowledge. Passing the
+bus directly to `eventPublisher` won't compile.
+
+| What you need | Who publishes after the save? | When is the event acknowledged? |
+| --- | --- | --- |
+| Notify local listeners from an application service | The service calls `bus.publish(event)` as in the [two-listener example](example/events_example.dart). | The service calls `pending.acknowledge(event)` after the bus call returns. |
+| Notify local listeners automatically when saving the aggregate | Set [`eventPublisher: LocalBusPublisher(bus)`](example/event_publication.dart) on the repository. | The repository acknowledges when the adapter returns `true`. |
+| Wait for a remote server to accept an event | Set [`eventPublisher: client.publisher`](../../docs/DISTRIBUTED_EVENTS.md#publish-after-persistence) on the repository that saves the event's owner. | The repository acknowledges when the publisher reports acceptance. A lost reply can leave an accepted event pending. |
+
+**Choose one publication path per occurrence.** If the repository publishes,
+skip the manual publish loop and acknowledgment in the service. In particular,
+don't publish a batch captured before the save a second time after it returns.
+When the repository saves a separate record, use the service approach below.
+
+To try the adapter, follow the [core example setup](example/README.md) and run
+`dart run event_publication.dart`. Expect `Two saves, one local notification.`
+The first save publishes the increment and the second has no pending event.
+`LocalBusPublisher` is application code in this example. Its success means
+only that an open bus accepted the event, even with no subscribers. If the
+bus is closed, the adapter logs a warning and returns `false`. The save still
+succeeds and the event stays pending on the original instance. The [tests](example/test/event_publication_test.dart)
+also check that a failed write sends nothing.
+
 ## Persistence and acknowledgment
 
 Capture the pending batch **before the first await**, persist the aggregate, then

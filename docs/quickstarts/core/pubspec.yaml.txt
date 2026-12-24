@@ -6,5 +6,5 @@ dependencies:
   dddart:
     git:
       url: https://github.com/continuousimagination/dddart.git
-      ref: 712a3ac54854e3ffa5e14376615c7d75984503dc
+      ref: 323507b8471b4da5561073ba93051ed4e84ff3bf
       path: packages/dddart

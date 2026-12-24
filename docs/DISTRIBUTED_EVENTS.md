@@ -14,6 +14,15 @@ in-process event bus after saving. Subscribe before publishing and close the
 bus at shutdown. The [local event guide](../packages/dddart/DOMAIN_EVENTS_GUIDE.md)
 explains how to keep rejected or later occurrences pending.
 
+For **outgoing** events, use `client.publisher` when you need the server's
+acceptance. For **incoming** events, set `localEventBus: bus` on
+`AggregateEventClient` to deliver watched events to local subscribers.
+The client uses `bus.deliver(event)`, which reaches `bus.on<T>()` without
+triggering `bus.onPublished<T>()`. Choose either the watch stream or the
+local subscription for a given reaction. Listening to both can run it twice.
+See [choosing a bus or publisher](../packages/dddart/DOMAIN_EVENTS_GUIDE.md#choose-an-event-bus-or-publisher)
+for the local-only adapter and its acknowledgment rules.
+
 ## Prepare the event contract
 
 - Identify a stream with an `AggregateReference<I>`: a stable aggregate kind

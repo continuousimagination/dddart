@@ -92,7 +92,9 @@ Sam: order placed = true
 <!-- /dddart-source -->
 
 The listener receives the ID of the saved order. That is how it knows which
-order to load. The program subscribes before placing the order because the
+order to load. The memory repository returns the same object you saved.
+Use the [reopen test](../task_tracker/README.md#4-reopen-a-sqlite-database)
+to verify persistence across connections. The program subscribes before placing the order because the
 local bus only delivers events to active listeners. Publishing after the save
 means a failed save cannot announce a successful order.
 
@@ -104,6 +106,8 @@ Remove the extra call to restore the successful run.
 
 ## Where to go next
 
+- [Build a task tracker](../task_tracker/README.md) one step at a time.
+  Start in memory, then add SQLite, queries and protection against stale writes.
 - For a tested application that carries one rule through JSON, SQLite and
   HTTP, [confirm a reservation once](../reservation/README.md).
 - To put a rule on a value, such as a positive seat count, follow

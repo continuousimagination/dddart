@@ -4,6 +4,18 @@ Keep your existing Dart or Flutter project and add just the DDDart packages
 it uses. For a new application, the [quickstarts](QUICKSTARTS.md) already
 include a complete `pubspec.yaml`.
 
+## Private apps and published libraries
+
+For a **private app**, put `publish_to: none` in `pubspec.yaml` once, at the
+same level as `name` and `dependencies`. This prevents accidental publication
+and clears Dart's [`invalid_dependency` warning](https://dart.dev/tools/diagnostics/invalid_dependency)
+for Git dependencies.
+
+For a **library you plan to publish on pub.dev**, leave it publishable.
+Use hosted versions of its dependencies before publishing. If a DDDart
+package you need is only available from Git, try it in a separate private
+app until a hosted release is available.
+
 ## Add DDDart to an existing application
 
 1. Run `dart --version` and `git --version`. Check the SDK range in the
@@ -79,7 +91,8 @@ Packages that supply builders include the direct imports for generated JSON
 models and a `build_runner` entry under `dev_dependencies`. If you already
 use that tool, keep a compatible constraint. After adding an annotated model
 and its `part` directive, run `dart run build_runner build`.
-See [JSON generation](quickstarts/json/README.md) for a complete example.
+Follow the [JSON generation example](quickstarts/json/README.md) or
+[check an analyzer version warning](QUICKSTARTS.md#analyzer-version-warning).
 
 From a DDDart checkout, you can get the same dependency sections with Bash
 and jq. Run the following at the repository root for a model with SQLite

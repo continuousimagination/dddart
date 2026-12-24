@@ -75,7 +75,7 @@ Save this file as `bin/main.dart`:
 
 <!-- dddart-source: docs/quickstarts/json/bin/main.dart -->
 ```dart
-import '../lib/reservation.dart';
+import 'package:dddart_json_quickstart/reservation.dart';
 
 void main() {
   final serializer = ReservationJsonSerializer();
@@ -104,6 +104,9 @@ void main() {
 <!-- /dddart-source -->
 
 Run these commands in the application directory:
+
+If generation prints an [analyzer version warning](../../QUICKSTARTS.md#analyzer-version-warning),
+check the build result before changing dependencies.
 
 <!-- dddart-source: docs/quickstarts/json/commands.sh -->
 ```sh
@@ -146,7 +149,7 @@ config, which replaces the annotation defaults. Nested serializers receive the e
 ```dart
 import 'package:dddart_serialization/dddart_serialization.dart';
 
-import '../lib/reservation.dart';
+import 'package:dddart_json_quickstart/reservation.dart';
 
 void main() {
   const apiFormat = SerializationConfig(
@@ -286,7 +289,7 @@ creation times. The old starting date makes that check independent of timers.
 import 'package:dddart/dddart.dart';
 import 'package:dddart_serialization/dddart_serialization.dart';
 
-import '../lib/issue.dart';
+import 'package:dddart_json_quickstart/issue.dart';
 
 Future<void> main() async {
   final codecs = IdentityCodecRegistry()

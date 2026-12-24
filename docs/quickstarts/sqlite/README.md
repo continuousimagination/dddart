@@ -31,6 +31,14 @@ builders generate both the serializer and the repository. The constructor
 accepts an existing ID and timestamps to restore a saved note.
 Save as `lib/note.dart`.
 
+**Does your model have private state?** This example has only public
+stored fields. A private flag such as `_done` keeps callers from bypassing
+a rule, but the generator cannot reconstruct it automatically. Keep the
+flag private. Map it to a public field on a separate storage record,
+then restore the model without raising another event. Follow the
+[task tracker round trip](../task_tracker/README.md#3-restore-private-state-from-json)
+for the complete mapping and test.
+
 <!-- dddart-source: docs/quickstarts/sqlite/lib/note.dart -->
 ```dart
 import 'dart:convert';
@@ -64,7 +72,7 @@ import 'dart:io';
 import 'package:dddart/dddart.dart';
 import 'package:dddart_repository_sqlite/dddart_repository_sqlite.dart';
 
-import '../lib/note.dart';
+import 'package:dddart_sqlite_quickstart/note.dart';
 
 Future<String> readTitle(
   Repository<Note, UuidValue> notes,
@@ -116,6 +124,9 @@ Future<void> main() async {
 
 ## Run the example
 
+If generation prints an [analyzer version warning](../../QUICKSTARTS.md#analyzer-version-warning),
+check the build result before changing dependencies.
+
 <!-- dddart-source: docs/quickstarts/sqlite/commands.sh -->
 ```sh
 dart pub get
@@ -140,5 +151,14 @@ ID for future lookups, and leave the file in place. See the
 [SQLite guide](../../../packages/dddart_repository_sqlite/README.md) for
 schema and connection management.
 
+## Keep an existing database
+
+`createTables()` creates missing tables. When you add a required field,
+regenerating Dart code alone leaves old rows without a value and old
+tables without a column. Back up the database, plan a default or backfill
+and test the upgrade on a copy. [Add priority to existing tasks](../task_tracker/README.md#8-migrate-an-existing-database)
+to see the schema and version change together in a transaction.
+
+To show a list instead of one note, [filter and page through records](../../guides/repositories.md#retrieve-multiple-records).
 Try the [reservation walkthrough](../reservation/README.md) to check that
 a domain rule still holds after reloading an aggregate.

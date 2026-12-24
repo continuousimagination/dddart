@@ -77,7 +77,7 @@ import 'package:http/http.dart' as http;
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
 
-import '../lib/note.dart';
+import 'package:dddart_rest_quickstart/note.dart';
 
 class DemoWriter implements AuthenticationHandler<String> {
   @override
@@ -162,6 +162,9 @@ Future<void> main() async {
 <a id="run-a-public-server-and-client"></a>
 
 ## Run the example
+
+If generation prints an [analyzer version warning](../../QUICKSTARTS.md#analyzer-version-warning),
+check the build result before changing dependencies.
 
 <!-- dddart-source: docs/quickstarts/rest/commands.sh -->
 ```sh

@@ -37,6 +37,17 @@ export function selectedPackages(search: string) {
   return selected;
 }
 
+// Only share explicit choices. Core is always present and the catalog adds
+// required packages, which should disappear when their adapter is removed.
+export function selectionUrl(href: string, selected: ReadonlySet<string>) {
+  const url = new URL(href);
+  url.searchParams.delete('package');
+  for (const name of Object.keys(choices)) {
+    if (name !== 'dddart' && selected.has(name)) url.searchParams.append('package', name);
+  }
+  return url;
+}
+
 // Merge each section independently. A direct dependency can also appear
 // under overrides when another package refers to it through a hosted source.
 export function installBlock(catalog: InstallCatalog, selected: string[]) {

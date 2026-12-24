@@ -1,4 +1,4 @@
-type Section = { name: string; id: string };
+type Section = { name: string; id: string; aliases?: string[] };
 export type SearchEntry = {
   title: string; heading?: string; description: string; section: string; url: string; text: string;
   aliases?: string[]; terms?: string[]; sections?: Section[];
@@ -15,7 +15,7 @@ export function rank(entries: SearchEntry[], query: string) {
     const terms = entry.terms?.join(' ').toLowerCase() ?? '';
     const summary = (entry.description + ' ' + entry.section).toLowerCase();
     const body = entry.text.toLowerCase();
-    const exact = entry.sections?.find(s => s.name.toLowerCase() === term);
+    const exact = entry.sections?.find(s => s.name.toLowerCase() === term || s.aliases?.includes(term));
     const part = exact ?? entry.sections?.find(s => words.every(w => s.name.toLowerCase().includes(w)));
     const full = title === term || heading === term || entry.aliases?.includes(term);
     let score = 0;
