@@ -1585,7 +1585,9 @@ class MysqlRepositoryGenerator
     }
     for(final key in json.keys.toList()) {
       final value = json[key];
-      if(value is Map<String,dynamic> && created.contains(value)) json[key] = collapse(value);
+      if(value is Map<String,dynamic> && created.contains(value)) {
+        json[key] = collapse(value);
+      }
     }
     return json;
   }
